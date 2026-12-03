@@ -1,0 +1,271 @@
+import type { TFile } from "obsidian";
+import { t } from "../i18n";
+import { parseBloc } from "./registre";
+import type { ActionBouton, BlocConfig, ContexteRendu, ErreurBloc, TypeBloc } from "./types";
+
+/*
+ * Rendu en lecture des blocs stylés.
+ *
+ * `creerElementBloc` ne touche à rien d'autre qu'au DOM qu'il crée : il lit le coffre (frontmatter,
+ * résolution des images) mais n'y écrit jamais, et ne dépend d'aucun état global. Le live
+ * preview (tâche 6) le réutilise tel quel.
+ * Tout texte venu du YAML de la note passe par `textContent` : jamais `innerHTML`.
+ */
+
+type Frontmatter = Readonly<Record<string, unknown>>;
+
+/** Chaîne de secours de l'image d'une carte, par ordre de priorité décroissante. */
+const PROPRIETES_IMAGE = ["banner", "cover", "image"] as const;
+
+// ───────────────────────── DOM ─────────────────────────
+
+function creer<K extends keyof HTMLElementTagNameMap>(
+	balise: K,
+	classes: readonly string[] = [],
+	texte?: string,
+): HTMLElementTagNameMap[K] {
+	const el = document.createElement(balise);
+	if (classes.length > 0) el.classList.add(...classes);
+	if (texte !== undefined) el.textContent = texte;
+	return el;
+}
+
+/** Bloc d'erreur : le message vient de `ErreurBloc` et peut citer du YAML, donc `textContent` seul. */
+export function creerElementErreur(erreur: ErreurBloc): HTMLElement {
+	const el = creer("div", ["nf-erreur"], erreur.message);
+	if (erreur.details !== undefined) el.title = erreur.details;
+	return el;
+}
+
+// ───────────────────────── Lecture du coffre ─────────────────────────
+
+/** Frontmatter de la note qui contient le bloc ; `undefined` si introuvable ou illisible (jamais d'exception). */
+function lireFrontmatter(ctx: ContexteRendu): Frontmatter | undefined {
+	try {
+		const fichier = ctx.app.vault.getFileByPath(ctx.sourcePath);
+		if (!fichier) return undefined;
+		return ctx.app.metadataCache.getFileCache(fichier)?.frontmatter ?? undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function proprieteFrontmatter(frontmatter: Frontmatter | undefined, nom: string): unknown {
+	if (frontmatter === undefined || !Object.hasOwn(frontmatter, nom)) return undefined;
+	return frontmatter[nom];
+}
+
+/** Nombre fini d'une propriété (nombre, ou texte numérique) ; `null` sinon. */
+function nombrePropriete(frontmatter: Frontmatter | undefined, nom: string): number | null {
+	const valeur = proprieteFrontmatter(frontmatter, nom);
+	if (typeof valeur === "number") return Number.isFinite(valeur) ? valeur : null;
+	if (typeof valeur === "string" && valeur.trim() !== "") {
+		const nombre = Number(valeur);
+		return Number.isFinite(nombre) ? nombre : null;
+	}
+	return null;
+}
+
+// ───────────────────────── Images ─────────────────────────
+
+/**
+ * Texte d'une valeur de propriété. Un wikilink YAML non guillemeté (`banner: [[img.png]]`)
+ * arrive comme une liste imbriquée `[["img.png"]]` : on en prend la première chaîne.
+ */
+function texteDePropriete(valeur: unknown): string | null {
+	if (typeof valeur === "string") return valeur;
+	if (Array.isArray(valeur)) {
+		for (const element of valeur) {
+			const texte = texteDePropriete(element);
+			if (texte !== null) return texte;
+		}
+	}
+	return null;
+}
+
+/**
+ * Référence nettoyée d'une valeur d'image : `[[cible|alias]]` et `![[cible]]` → `cible` ;
+ * URL http(s) et chemins tels quels. `null` si vide ou dangereuse (tout schéma autre que
+ * http/https : javascript:, data:, file:, vbscript:… ; ou URL relative au protocole `//hôte`).
+ *
+ * Le schéma est lu après retrait des espaces et caractères de contrôle, que les navigateurs
+ * ignorent (`java\\tscript:`). Un chemin qui ressemble à un schéma (« Titre: suite.png »,
+ * sans dossier) est refusé par prudence ; une lettre de lecteur (`C:\\`) reste un chemin.
+ */
+function referenceImage(brute: unknown): string | null {
+	const texte = texteDePropriete(brute);
+	if (texte === null) return null;
+	let reference = texte.trim();
+	if (reference.startsWith("!")) reference = reference.slice(1);
+	if (reference.startsWith("[[") && reference.endsWith("]]")) {
+		reference = reference.slice(2, -2).split("|")[0] ?? "";
+	}
+	reference = reference.trim();
+	if (reference === "") return null;
+
+	// eslint-disable-next-line no-control-regex
+	const normalisee = reference.replace(/[\u0000-\u0020\u007f-\u009f]/g, "").toLowerCase();
+	if (normalisee.startsWith("//")) return null;
+	const schema = /^([a-z][a-z0-9+.-]*):/.exec(normalisee)?.[1];
+	if (schema !== undefined && schema.length > 1 && schema !== "http" && schema !== "https") return null;
+	return reference;
+}
+
+/**
+ * Choisit la référence d'image d'une carte (fonction pure, sans accès au coffre).
+ *
+ * Priorité : l'`image` propre de la carte, puis le frontmatter de la note : `banner` → `cover` →
+ * `image`. Une valeur vide, non textuelle ou dangereuse est sautée au profit de la suivante.
+ * Renvoie une référence (URL http(s), chemin ou cible de wikilink) à passer à {@link urlImage}, ou `null`.
+ * Les bannières de note restent l'affaire de Pixel Banner : on ne fait que les réutiliser ici.
+ */
+export function resoudreImage(imageConfig: string | undefined, frontmatter: Frontmatter | undefined): string | null {
+	const propre = referenceImage(imageConfig);
+	if (propre !== null) return propre;
+	for (const nom of PROPRIETES_IMAGE) {
+		const reference = referenceImage(proprieteFrontmatter(frontmatter, nom));
+		if (reference !== null) return reference;
+	}
+	return null;
+}
+
+/** URL affichable d'une référence d'image : http(s) telle quelle, sinon fichier du coffre → URL de ressource. */
+export function urlImage(reference: string, ctx: ContexteRendu): string | null {
+	if (/^https?:/i.test(reference)) return reference;
+	try {
+		const fichier: TFile | null = ctx.app.metadataCache.getFirstLinkpathDest(reference, ctx.sourcePath);
+		return fichier ? ctx.app.vault.getResourcePath(fichier) : null;
+	} catch {
+		return null;
+	}
+}
+
+// ───────────────────────── Blocs ─────────────────────────
+
+/**
+ * Point d'accroche de la tâche 4 : c'est ici que le clic du bouton exécutera ses actions
+ * (`executerAction(action, app, ctx.sourcePath)` pour chacune, dans l'ordre). Au rendu en lecture
+ * de la tâche 3, le bouton n'a pas encore de comportement.
+ */
+export function accrocherActionsBouton(
+	_bouton: HTMLButtonElement,
+	_actions: readonly ActionBouton[],
+	_ctx: ContexteRendu,
+): void {}
+
+function rendreBouton(config: Extract<BlocConfig, { type: "button" }>, ctx: ContexteRendu): HTMLElement {
+	const racine = creer("div", ["nf-button"]);
+	const bouton = creer("button", ["nf-button__bouton"], config.label);
+	bouton.type = "button";
+	racine.append(bouton);
+	accrocherActionsBouton(bouton, config.actions, ctx);
+	return racine;
+}
+
+function rendreCarte(config: Extract<BlocConfig, { type: "card" }>, ctx: ContexteRendu): HTMLElement {
+	const racine = creer("div", ["nf-card"]);
+	// Le frontmatter n'est lu que si la carte n'a pas d'image propre utilisable.
+	const reference = resoudreImage(config.image, referenceImage(config.image) === null ? lireFrontmatter(ctx) : undefined);
+	const url = reference === null ? null : urlImage(reference, ctx);
+	if (url !== null) {
+		const image = creer("img", ["nf-card__image"]);
+		image.src = url;
+		image.alt = config.titre ?? "";
+		image.loading = "lazy";
+		racine.append(image);
+	}
+	if (config.titre !== undefined) racine.append(creer("div", ["nf-card__titre"], config.titre));
+	return racine;
+}
+
+/** Nom de classe sûr pour une couleur venue du YAML : minuscules ASCII et tirets, sinon aucune classe. */
+function classeCouleur(couleur: string | undefined): string | null {
+	const nom = couleur?.trim().toLowerCase();
+	return nom !== undefined && /^[a-z][a-z0-9-]*$/.test(nom) ? `nf-label--${nom}` : null;
+}
+
+function rendreEtiquette(config: Extract<BlocConfig, { type: "label" }>): HTMLElement {
+	const couleur = classeCouleur(config.couleur);
+	return creer("span", couleur === null ? ["nf-label"] : ["nf-label", couleur], config.texte);
+}
+
+function rendreProgression(config: Extract<BlocConfig, { type: "progress" }>, ctx: ContexteRendu): HTMLElement {
+	const valeur = nombrePropriete(lireFrontmatter(ctx), config.propriete);
+	const racine = creer("div", valeur === null ? ["nf-progress", "nf-progress--vide"] : ["nf-progress"]);
+	const piste = creer("div", ["nf-progress__piste"]);
+	piste.setAttribute("role", "progressbar");
+	piste.setAttribute("aria-label", t("bloc.progress.libelle", { propriete: config.propriete }));
+	piste.setAttribute("aria-valuemin", "0");
+	piste.setAttribute("aria-valuemax", "100");
+	const remplissage = creer("div", ["nf-progress__remplissage"]);
+	piste.append(remplissage);
+	racine.append(piste);
+
+	if (valeur === null) {
+		remplissage.style.width = "0%";
+		racine.append(creer("span", ["nf-progress__valeur"], t("bloc.progress.vide")));
+	} else {
+		const borne = Math.min(100, Math.max(0, valeur));
+		remplissage.style.width = `${borne}%`;
+		piste.setAttribute("aria-valuenow", String(Math.round(borne)));
+		racine.append(creer("span", ["nf-progress__valeur"], `${Math.round(borne)} %`));
+	}
+	return racine;
+}
+
+function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: ContexteRendu): HTMLElement {
+	const brute = nombrePropriete(lireFrontmatter(ctx), config.propriete);
+	const note = brute === null ? null : Math.min(config.max, Math.max(0, Math.round(brute)));
+	const racine = creer("div", note === null ? ["nf-rating", "nf-rating--vide"] : ["nf-rating"]);
+	racine.setAttribute("role", "img");
+	racine.setAttribute(
+		"aria-label",
+		note === null ? t("bloc.rating.vide") : t("bloc.rating.libelle", { valeur: note, max: config.max }),
+	);
+	for (let rang = 1; rang <= config.max; rang++) {
+		const pleine = note !== null && rang <= note;
+		const etoile = creer("span", pleine ? ["nf-rating__etoile", "nf-rating__etoile--pleine"] : ["nf-rating__etoile"], pleine ? "★" : "☆");
+		etoile.setAttribute("aria-hidden", "true");
+		racine.append(etoile);
+	}
+	return racine;
+}
+
+/**
+ * Élément d'un bloc stylé déjà validé. Ne lève jamais : un problème imprévu devient un bloc d'erreur.
+ * `type` est le langage du fence ; il doit correspondre à `config.type`.
+ */
+export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: ContexteRendu): HTMLElement {
+	try {
+		if (config.type !== type) return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
+		switch (config.type) {
+			case "button":
+				return rendreBouton(config, ctx);
+			case "card":
+				return rendreCarte(config, ctx);
+			case "label":
+				return rendreEtiquette(config);
+			case "progress":
+				return rendreProgression(config, ctx);
+			case "rating":
+				return rendreEvaluation(config, ctx);
+		}
+	} catch {
+		return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
+	}
+}
+
+/**
+ * Du texte d'un fence à l'élément affiché : lit, valide, rend. Remplace le contenu de `el`.
+ * Ne lève jamais (appelé par Obsidian dans le rendu d'une note).
+ */
+export function rendreBloc(type: TypeBloc, source: string, el: HTMLElement, ctx: ContexteRendu): void {
+	let rendu: HTMLElement;
+	try {
+		const analyse = parseBloc(type, source);
+		rendu = analyse.ok ? creerElementBloc(type, analyse.valeur, ctx) : creerElementErreur(analyse.erreur);
+	} catch {
+		rendu = creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
+	}
+	el.replaceChildren(rendu);
+}

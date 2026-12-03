@@ -11,6 +11,8 @@
 import type { Extension } from "@codemirror/state";
 import type {
 	App,
+	MarkdownPostProcessor,
+	MarkdownPostProcessorContext,
 	Plugin as PluginReel,
 	PluginManifest,
 	PluginSettingTab as PluginSettingTabReel,
@@ -27,6 +29,15 @@ export interface EnregistrementsPlugin {
 	extensions: Extension[];
 	/** Onglets passés à `addSettingTab`. */
 	onglets: PluginSettingTabReel[];
+	/** Processeurs passés à `registerMarkdownCodeBlockProcessor`. */
+	processeursBlocs: ProcesseurBlocEnregistre[];
+}
+
+/** Gestionnaire d'un bloc de code, tel que le reçoit `registerMarkdownCodeBlockProcessor`. */
+export interface ProcesseurBlocEnregistre {
+	langage: string;
+	gestionnaire: (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => Promise<unknown> | void;
+	ordre: number | undefined;
 }
 
 /** À lire avec {@link enregistrements}. */
@@ -50,7 +61,7 @@ export class Plugin extends Component {
 		super();
 		this.app = app;
 		this.manifest = manifest;
-		enregistrements.set(this, { extensions: [], onglets: [] });
+		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [] });
 	}
 
 	addSettingTab(onglet: PluginSettingTabReel): void {
@@ -59,6 +70,17 @@ export class Plugin extends Component {
 
 	registerEditorExtension(extension: Extension): void {
 		enregistrementsDe(this).extensions.push(extension);
+	}
+
+	registerMarkdownCodeBlockProcessor(
+		langage: string,
+		gestionnaire: ProcesseurBlocEnregistre["gestionnaire"],
+		sortOrder?: number,
+	): MarkdownPostProcessor {
+		enregistrementsDe(this).processeursBlocs.push({ langage, gestionnaire, ordre: sortOrder });
+		const processeur: MarkdownPostProcessor = () => {};
+		if (sortOrder !== undefined) processeur.sortOrder = sortOrder;
+		return processeur;
 	}
 
 	async loadData(): Promise<unknown> {

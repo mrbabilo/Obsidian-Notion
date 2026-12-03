@@ -1,3 +1,18 @@
+import type { App } from "obsidian";
+import type NotionFlowPlugin from "../main";
+
+/**
+ * Ce dont un bloc a besoin pour se rendre. Les tâches suivantes l'étendent (rendu en live
+ * preview, actions, édition du frontmatter) : toute propriété ajoutée reste facultative
+ * tant que tous les appelants ne la fournissent pas.
+ */
+export interface ContexteRendu {
+	app: App;
+	plugin: NotionFlowPlugin;
+	/** Chemin de la note qui contient le bloc (base des liens relatifs, source du frontmatter). */
+	sourcePath: string;
+}
+
 /** Résultat d'une opération qui peut échouer sans exception (erreur = valeur). */
 export type Resultat<T, E> = { ok: true; valeur: T } | { ok: false; erreur: E };
 
