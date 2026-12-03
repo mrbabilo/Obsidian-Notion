@@ -263,7 +263,36 @@
 - [ ] **Step 5 : vérification manuelle scriptée** — changer la couleur de h1 → appliqué immédiatement ; un bloc avec `%%couleur%%` garde SA couleur locale ; bas clair et sombre.
 - [ ] **Step 6 : commit** — `feat: styles globaux des titres et blocs (variables CSS, marqueurs locaux priment)`
 
-### Tâche 16 : propriétés repliables, fluidité, conflits, release v0.1.0
+### Tâche 16 : listes à puces personnalisées
+
+**Fichiers :** créer `src/listes/marqueur.ts`, `src/listes/extension.ts`, `tests/listes/marqueur.test.ts` ; modifier `styles.css`, `src/blocs/rendu.ts` (postprocessor lecture)
+
+**Interfaces :**
+- Consomme : pattern de marqueur éprouvé en tâche 13 (`%%…%%`).
+- Produit : `lireStyleListe(ligne: string): {style: string | null, ligneNette: string}` **pure** — marqueur `%%puces: ✦%%` (emoji/caractère) ou `%%puces: nom-de-preset%%` sur la **première ligne de la liste** ; `PRESETS_PUCES` (étoile ✦, flèche ▸, chevron ›, carré ▪, cercle ○) ; extension CM6 : depuis la ligne marquée, étendre la classe `nf-liste--{style}` à **toutes les lignes de la liste** (LineDecoration) et masquer le marqueur hors curseur ; postprocessor lecture : classe posée sur l'élément `ul`/`ol` ; `styles.css` : `list-style-type: "✦ "` en CSS pur + couleur de puce.
+
+- [ ] **Step 1 : tests purs** — extraction du style ; ligne sans marqueur → `null` ; preset nommé → caractère ; marqueur sur une ligne de liste **non première** → ignoré ; **liste interrompue par un paragraphe** → la liste suivante sans marqueur n'hérite pas.
+- [ ] **Step 2 : run** — FAIL.
+- [ ] **Step 3 : implémenter** marqueur + détection de plage de liste + decorations + postprocessor + styles.
+- [ ] **Step 4 : run + build + vérification manuelle scriptée** — liste à ✦ et liste à 🌟 dans la même note ; sous-listes conservent le style parent.
+- [ ] **Step 5 : commit** — `feat: listes à puces personnalisées (icônes, presets, couleurs)`
+
+### Tâche 17 : bibliothèque d'images (bandeaux et illustrations)
+
+**Fichiers :** créer `src/bibliotheque/index.ts`, `src/bibliotheque/picker.ts`, `tests/bibliotheque/index.test.ts` ; modifier `src/settings.ts` (`dossierBibliotheque`, défaut `05 Pièces jointes/Bibliothèque`), `src/main.ts` (deux commandes), `styles.css`
+
+**Interfaces :**
+- Produit : `listerImages(app, dossier: string, extensions: string[]): {chemin: string, nom: string, taille: number}[]` — récursive, extensions image (png/jpg/jpeg/webp/gif/svg) ; **Modal en grille** : vignettes via `app.vault.getResourcePath`, recherche par nom, clic = insérer, Entrée = bannière ; deux **commandes** : « Bibliothèque : insérer une illustration » (embed `![[chemin]]` au curseur) et « Bibliothèque : définir comme bannière » (propriété `banner` via processFrontMatter — même garde TFile/erreurs que la tâche 5).
+- Prior art recommandé pour les besoins généraux : `image-picker`, `media-atlas` (décision design).
+
+- [ ] **Step 1 : tests** — `listerImages` sur une arborescence factice : récursivité, filtrage extensions, tri par nom ; dossier inexistant → liste vide sans exception.
+- [ ] **Step 2 : run** — FAIL.
+- [ ] **Step 3 : implémenter** index + modal + deux commandes.
+- [ ] **Step 4 : run + build** — PASS.
+- [ ] **Step 5 : vérification manuelle scriptée** — 20 images dans la bibliothèque : recherche, aperçu, insertion embed, bannière appliquée (propriété visible).
+- [ ] **Step 6 : commit** — `feat: bibliothèque d'images (bandeaux et illustrations)`
+
+### Tâche 18 : propriétés repliables, fluidité, conflits, release v0.1.0
 
 **Fichiers :** modifier `src/settings.ts`, `styles.css`, `src/main.ts`, `README.md`, `manifest.json` (`version: "0.1.0"`)
 
