@@ -159,7 +159,7 @@
 
 **Interfaces :**
 - Consomme : `filtrerItems` (7), `blocAutorisé` + adaptateur (8a), `settings`.
-- Produit : extension CM6 — au déclencheur configuré : **popover DOM custom positionnée via `coordsAtPos`** (l'option `Menu` d'Obsidian est écartée : pas de filtrage en direct — relecture I8) ; filtrage à chaque frappe, ↑/↓ **circulaires**, Entrée exécute + **efface la saisie `/xxx`**, Échap ferme ; placeholder si réglé.
+- Produit : extension CM6 — au déclencheur configuré : **popover DOM custom positionnée via `coordsAtPos`** (l'option `Menu` d'Obsidian est écartée : pas de filtrage en direct — relecture I8) ; filtrage à chaque frappe, ↑/↓ **circulaires**, Entrée exécute + **efface la saisie `/xxx`**, Échap ferme ; placeholder si réglé ; **état filtré fusionne insertion et « transformer en »** (type courant coché, sous-libellés de catégorie — étude UI Notion) ; **raccourci markdown affiché à droite de chaque item** ; **région vivante ARIA** (« Menu de commandes… Entrée pour sélectionner, Échap pour fermer ») ; **pied « Fermer le menu — esc »**.
 
 - [ ] **Step 1 : vérification manuelle scriptée** — ouvre dans paragraphe, pas dans code block ; « eta » → étiquette, ordre par score ; Entrée insère et nettoie ; Échap ; clic hors menu ferme.
 - [ ] **Step 2 : run + build** — PASS.
