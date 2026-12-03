@@ -78,7 +78,18 @@ Obsidian est puissant mais inconfortable : l'édition et le menu slash y sont ju
 
 ## Sources d'inspiration consignées
 
-- Audit AFFiNE : `~/Outils/analyses/…` et rapport `rapport-audit-affine.md` (34 chemins cités) — MIT.
-- Audit AppFlowy : `rapport-audit-appflowy.md` (53 chemins cités) — cœur AGPL (idées), éditeur dual AGPL/MPL (code MPL possible).
+- Audit AFFiNE : `docs/audits/rapport-audit-affine.md` (34 chemins cités) — MIT.
+- Audit AppFlowy : `docs/audits/rapport-audit-appflowy.md` (53 chemins cités) — cœur AGPL (idées), éditeur dual AGPL/MPL (code MPL possible).
 - Note de mécaniques make.md 1.3.5 : `~/Outils/analyses/make-md-1.3.5/mecaniques.md` — aucun code, idées seules.
+- Notes de mécaniques Notion desktop et TheBrain 15 : `~/Outils/analyses/notion-desktop/mecaniques.md`, `~/Outils/analyses/thebrain-15/mecaniques.md` — aucun code, idées seules.
 - Registre officiel obsidian-releases (paysage concurrentiel, 73 plugins « notion »).
+
+## Idées en réserve (phases ultérieures, non engagées)
+
+Issues des analyses Notion shell et TheBrain 15 — à reconsidérer après la v1 :
+
+- **Journal d'activations** : le plugin marque la date d'activation de chaque note ouverte (propriété frontmatter) → vues Bases « récemment visité » triées par activation (motif TheBrain, peu coûteux, grosse valeur face au graphe natif).
+- **Panneau d'associations** autour de la note active (voisinages liens/liés — motif Plex de TheBrain), distinct de la vue contenu.
+- **Catalogue de commandes + raccourcis dans un fichier texte éditable** par l'utilisateur (motif TheBrain : lignes #Default/#Retired) plutôt que des hotkeys figés.
+- **File d'actions persistante avec reprise** et backup avant opération lourde (motif offline Notion) — directement utile pour l'import Notion v2 interrompu.
+- Geste « créer-ou-relier » dans la saisie (TheBrain) ; onglet comme unité de fermeture réversible (Notion shell).
