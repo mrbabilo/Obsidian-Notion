@@ -20,12 +20,20 @@ const PROPRIETES_IMAGE = ["banner", "cover", "image"] as const;
 
 // ───────────────────────── DOM ─────────────────────────
 
+/**
+ * Document dans lequel créer les éléments : `activeDocument` d'Obsidian (la fenêtre qui a le focus,
+ * différente de `document` dans une fenêtre popout), ou `document` hors d'Obsidian.
+ */
+function documentActif(): Document {
+	return typeof activeDocument === "undefined" ? document : activeDocument;
+}
+
 function creer<K extends keyof HTMLElementTagNameMap>(
 	balise: K,
 	classes: readonly string[] = [],
 	texte?: string,
 ): HTMLElementTagNameMap[K] {
-	const el = document.createElement(balise);
+	const el = documentActif().createElement(balise);
 	if (classes.length > 0) el.classList.add(...classes);
 	if (texte !== undefined) el.textContent = texte;
 	return el;
@@ -184,6 +192,8 @@ function rendreCarte(config: Extract<BlocConfig, { type: "card" }>, ctx: Context
 		image.src = url;
 		image.alt = config.titre ?? "";
 		image.loading = "lazy";
+		// Une image distante ne doit pas apprendre quelle note de l'utilisateur l'affiche.
+		if (/^https?:/i.test(url)) image.setAttribute("referrerpolicy", "no-referrer");
 		racine.append(image);
 	}
 	if (config.titre !== undefined) racine.append(creer("div", ["nf-card__titre"], config.titre));
@@ -215,6 +225,7 @@ function rendreProgression(config: Extract<BlocConfig, { type: "progress" }>, ct
 
 	if (valeur === null) {
 		remplissage.style.width = "0%";
+		piste.setAttribute("aria-valuetext", t("bloc.progress.vide"));
 		racine.append(creer("span", ["nf-progress__valeur"], t("bloc.progress.vide")));
 	} else {
 		const borne = Math.min(100, Math.max(0, valeur));

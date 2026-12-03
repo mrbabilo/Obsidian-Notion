@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { App, MarkdownPostProcessorContext, PluginManifest, TFile } from "obsidian";
 import NotionFlowPlugin from "../../src/main";
 import { t } from "../../src/i18n";
@@ -102,6 +102,12 @@ describe("resoudreImage — chaîne de secours banner → cover → image", () =
 		expect(resoudreImage("C:\\images\\a.png", undefined)).toBe("C:\\images\\a.png");
 		expect(resoudreImage("Notes/Titre: suite.png", undefined)).toBe("Notes/Titre: suite.png");
 	});
+
+	it("refuse par prudence un nom sans dossier qui a la forme d'un schéma (« Titre: suite.png »)", () => {
+		// Limite connue et assumée : sans dossier, « Titre: » se lit comme un schéma d'URL.
+		expect(resoudreImage("Titre: suite.png", undefined)).toBeNull();
+		expect(resoudreImage(undefined, { banner: "Titre: suite.png", cover: "c.png" })).toBe("c.png");
+	});
 });
 
 describe("urlImage — référence → URL affichable", () => {
@@ -144,6 +150,17 @@ describe("creerElementBloc — card", () => {
 		});
 		const el = creerElementBloc("card", { type: "card", titre: "T" }, ctx);
 		expect(el.querySelector("img")?.getAttribute("src")).toBe("app://local/b.png");
+	});
+
+	it("n'envoie pas de référent aux serveurs d'images distantes (referrerPolicy no-referrer)", () => {
+		const distante = creerElementBloc("card", { type: "card", titre: "T", image: "https://exemple.org/a.png" }, creerContexte());
+		const img = distante.querySelector("img");
+		expect(img?.getAttribute("src")).toBe("https://exemple.org/a.png");
+		// Attribut, pas propriété : jsdom ne reflète pas `referrerPolicy`, les navigateurs lisent l'attribut.
+		expect(img?.getAttribute("referrerpolicy")).toBe("no-referrer");
+		// Une image locale ne quitte pas la machine : pas de réglage superflu.
+		const locale = creerElementBloc("card", { type: "card", titre: "T", image: "a.png" }, creerContexte({ fichiers: ["a.png"] }));
+		expect(locale.querySelector("img")?.getAttribute("referrerpolicy")).toBeNull();
 	});
 
 	it("n'affiche pas d'image si l'image est introuvable ou dangereuse", () => {
@@ -242,6 +259,7 @@ describe("creerElementBloc — progress", () => {
 			expect(el.classList.contains("nf-progress"), JSON.stringify(frontmatter)).toBe(true);
 			expect(el.classList.contains("nf-progress--vide")).toBe(true);
 			expect(el.querySelector("[role=progressbar]")?.hasAttribute("aria-valuenow")).toBe(false);
+			expect(el.querySelector("[role=progressbar]")?.getAttribute("aria-valuetext")).toBe(t("bloc.progress.vide"));
 			expect(el.querySelector(".nf-erreur")).toBeNull();
 		}
 	});
@@ -278,6 +296,31 @@ describe("creerElementBloc — rating", () => {
 			expect(el.querySelectorAll(".nf-rating__etoile"), JSON.stringify(frontmatter)).toHaveLength(5);
 			expect(el.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(0);
 			expect(el.querySelector(".nf-erreur")).toBeNull();
+		}
+	});
+});
+
+describe("creerElementBloc — fenêtres popout (document actif)", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("crée les éléments dans le document actif d'Obsidian, pas dans le document global", () => {
+		// `activeDocument` est la fenêtre qui a le focus : différente de `document` dans une fenêtre popout.
+		const popout = document.implementation.createHTMLDocument("popout");
+		vi.stubGlobal("activeDocument", popout);
+		const ctx = creerContexte({ fichiers: ["i.png"], frontmatter: { avancement: 10, note: 2 } });
+		const elements = [
+			creerElementBloc("button", { type: "button", label: "Go", actions: [{ type: "open", valeur: "N" }] }, ctx),
+			creerElementBloc("card", { type: "card", titre: "T", image: "[[i.png]]" }, ctx),
+			creerElementBloc("label", { type: "label", texte: "L", couleur: "red" }, ctx),
+			creerElementBloc("progress", { type: "progress", propriete: "avancement" }, ctx),
+			creerElementBloc("rating", { type: "rating", propriete: "note", max: 3 }, ctx),
+			creerElementBloc("card", { type: "label", texte: "x" }, ctx),
+		];
+		for (const el of elements) {
+			expect(el.ownerDocument).toBe(popout);
+			for (const descendant of el.querySelectorAll("*")) expect(descendant.ownerDocument).toBe(popout);
 		}
 	});
 });
@@ -376,11 +419,13 @@ describe("processeurs de blocs enregistrés par le plugin", () => {
 		await plugin.onload();
 		const traitements = enregistrementsDe(plugin).processeursBlocs;
 		const rating = traitements.find((p) => p.langage === "rating");
+		expect(rating).toBeDefined();
 		const el = document.createElement("div");
 		await rating?.gestionnaire("propriete: note\nmax: 5", el, { sourcePath: "Dossier/N.md" } as MarkdownPostProcessorContext);
 		expect(el.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(4);
 
 		const carte = traitements.find((p) => p.langage === "card");
+		expect(carte).toBeDefined();
 		const el2 = document.createElement("div");
 		await carte?.gestionnaire("titre: [cassé", el2, { sourcePath: "Dossier/N.md" } as MarkdownPostProcessorContext);
 		expect(el2.querySelector(".nf-erreur")).not.toBeNull();
