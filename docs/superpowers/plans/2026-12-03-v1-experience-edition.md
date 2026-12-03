@@ -27,11 +27,31 @@
 1. **YAML invalide dans un fence ```button** → jamais d'exception ni de corruption : carte d'erreur. Épinglé tâche 2.
 2. **Saisie accentuée** (« eta » → « étiquette ») → comparaison sans accents. Épinglé tâche 7.
 3. **Drag d'un bloc contenant une fence ou un tableau** → bloc entier, voisins intacts. Épinglé tâche 10.
-4. **Bloc évaluation, note sans frontmatter** → propriété créée proprement. Épinglé tâche 5 (logique) **+ tâche 12 (vérification de l'API réelle, cf. I7)**.
+4. **Bloc évaluation, note sans frontmatter** → propriété créée proprement. Épinglé tâche 5 (logique) **+ tâche 18, step 4** (vérification de l'API réelle).
 5. **Menu slash dans un code block** → refuse (whitelist récursive). Épinglé tâche 8a.
 6. **Frontmatter cassé (YAML invalide) sur la note** → `processFrontMatter` lève : try/catch → Notice, le bloc passe en mode dégradé. Épinglé tâche 5 (ajout relecture).
 
 ---
+
+## Traçabilité de la relecture critique n° 1 (15 findings)
+
+| Finding | Traité en |
+|---|---|
+| B1 LICENSE | T1 (step 3) + re-test T18 (step 2) |
+| I1 interop `executeCommandById` | T4 (`src/interop-obsidian.ts`) |
+| I2 spike live preview | T6a (décision écrite avant T6b) |
+| I3 score flou | T7 (score léger, réimplémentation originale) |
+| I4 chaîne image banner→cover→image | T3 (`resoudreImage`) |
+| I5 critère de fluidité | T18 (step 3 : 10 000 lignes × 50 blocs) |
+| I6 infra de tests | Contraintes globales + T1 (vitest jsdom, mock obsidian, `NoeudSyntaxe` en T8a) |
+| I7 processFrontMatter | T5 (TFile, try/catch, CRLF/BOM) + réemploi T17 + vérif T18 |
+| I8 découpage 6a/6b, 8a/8b | plan |
+| I9 conflits plugins du coffre | T18 (step 4) |
+| M1 externals esbuild | Contraintes globales + T1 |
+| M2 styles.css dès T3 | T3 |
+| M3 portage T7 tracé (source appflowy-editor), T11 idées seules | T7, T11 |
+| M4 cas pliants | T2 (YAML cassé), T3 (casse/~~~), T5 (CRLF/BOM), T6a (adjacents), T8a (callout), T10 (sans `\n` final) |
+| M5 drag sur blocs rendus | T9 (ancrage), T10 (plages de lignes) |
 
 ### Tâche 1 : squelette, build, tests, LICENSE, chaînes françaises
 
@@ -65,7 +85,7 @@
 **Fichiers :** créer `src/blocs/rendu.ts`, `styles.css`, `tests/blocs/rendu.test.ts` ; modifier `src/main.ts`
 
 **Interfaces :**
-- Consomme : `parseBloc`. Produit : `creerElementBloc(type, config, ctx: ContexteRendu): HTMLElement` (pur) ; `resoudreImage(proprieteValeur?: string, ctx): string | null` — **chaîne de secours banner → cover → image** appliquée à `card` (décision design, relecture I4 : les bannières de note restent à Pixel Banner, non dupliquées).
+- Consomme : `parseBloc`. Produit : `creerElementBloc(type, config, ctx: ContexteRendu): HTMLElement` (pur) ; `resoudreImage(proprieteValeur?: string, ctx): string | null` — **chaîne de secours banner → cover → image** appliquée à `card` (décision design, relecture I4 : les bannières de note restent à Pixel Banner, non dupliquées) ; **`ContexteRendu = {app: App, plugin: NotionFlowPlugin, sourcePath: string}`** défini ici (relecture critique n° 2, I4 — étendu explicitement par les tâches qui en ont besoin).
 
 - [ ] **Step 1 : tests (jsdom)** — card → `div.nf-card` (+ `img` si image) ; **config invalide → `div.nf-erreur`** avec message, pas d'exception ; label → `span.nf-label.nf-label--{couleur}` ; `resoudreImage` : priorité banner > cover > image, `null` sinon.
 - [ ] **Step 2 : run** — FAIL.
@@ -210,39 +230,37 @@
 
 ### Tâche 12 : bloc table des matières (```toc)
 
-**Fichiers :** modifier `src/blocs/types.ts`, `src/blocs/registre.ts`, `src/blocs/rendu.ts`, `tests/blocs/rendu.test.ts` ; créer `tests/blocs/toc.test.ts`
+**Fichiers :** modifier `src/blocs/types.ts`, `src/blocs/registre.ts`, `src/blocs/rendu.ts`, `src/slash/catalogue.ts` (entrée au catalogue — relecture I2), `tests/blocs/rendu.test.ts` ; créer `tests/blocs/toc.test.ts`
 
 **Interfaces :**
 - Consomme : `parseBloc` (tâche 2), `ctx.plugin` (metadataCache).
 - Produit : type `"toc"` ajouté à `TypeBloc` — config `{profondeur?: number (défaut 3), numerotee?: boolean (défaut false)}` ; `construireToc(cache: CacheTitres, options): {niveau: number, texte: string, cible: string}[]` **pure** (cache = liste `{niveau, texte}` fournie par les tests, metadataCache en production) ; le rendu produit des liens `[[#Titre]]` cliquables.
 
-- [ ] **Step 1 : tests** — parsing : ```toc vide → défauts, `profondeur: 2` respecté ; `construireToc` : hiérarchie h1/h2/h3 convertie en niveaux indentés, headings exclus selon profondeur, numérotation `1.`/`1.1.` si demandée ; cibles avec caractères spéciaux échappés.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** type + parsing + `construireToc` + rendu (branché sur `app.metadataCache.getFileCache(file).headings` via `ctx.plugin`).
-- [ ] **Step 4 : run + build** — PASS.
+- [ ] **Step 1 : tests** — parsing : ```toc vide → défauts, `profondeur: 2` respecté ; `construireToc` : hiérarchie h1/h2/h3 convertie en niveaux indentés, headings exclus selon profondeur, numérotation `1.`/`1.1.` si demandée ; cibles avec caractères spéciaux échappés ; **catalogue** : item `toc` présent, id unique (relecture I2).
+- [ ] **Step 4 : run + build + vérification manuelle** — cliquer un lien `[[#Titre]]` résout réellement vers le titre ; **titres dupliqués** → résolution vers la première occurrence (comme Notion).
 - [ ] **Step 5 : commit** — `feat: bloc table des matières (toc)`
 
 ### Tâche 13 : couleurs de bloc (marqueur `%%couleur%%`)
 
-**Fichiers :** créer `src/couleurs/marqueur.ts`, `src/couleurs/extension.ts`, `tests/couleurs/marqueur.test.ts` ; modifier `styles.css` (19 classes), `src/main.ts`, `src/slash/extension.ts` (entrée Couleur), `src/poignees/extension.ts` (menu « … »)
+**Fichiers :** créer `src/couleurs/marqueur.ts`, `src/couleurs/postprocess.ts`, `src/couleurs/extension.ts`, `tests/couleurs/marqueur.test.ts`, `tests/couleurs/postprocess.test.ts` ; modifier `styles.css` (**19 classes exactes** + palette par thème), `src/main.ts`, `src/i18n.ts`, `src/slash/catalogue.ts` (entrée Couleur), `src/toolbar/extension.ts` (bouton Couleur), `src/poignees/extension.ts` (menu « … »)
 
 **Interfaces :**
-- Produit : `CLASSES_COULEURS` — mapping des **19 couleurs Notion** (`blue`, `blue_background`, `gray`, `gray_background`, `brown`, `orange`, `yellow`, `green`, `pink`, `purple`, `red` + variantes `_background`…) vers les classes `nf-bleu`, `nf-fond-bleu`… ; `lireMarqueur(ligne: string): {couleur: string | null, ligneNette: string}` **pure** (marqueur `%%couleur: x%%` en fin de bloc, insensible à la casse) ; `poserMarqueur(ligne, couleur): string` (remplace/extrait) ; postprocessor lecture : applique la classe au conteneur du bloc et masque le marqueur ; extension CM6 : `LineDecoration` masquant le marqueur en live preview + classe de ligne ; entrées « Couleur » dans le menu « … » (19 sous-items) et la toolbar de sélection.
+- Produit : `CLASSES_COULEURS` — **exactement 19 clés** : `default`, `blue`, `blue_background`, `brown`, `brown_background`, `gray`, `gray_background`, `green`, `green_background`, `orange`, `orange_background`, `pink`, `pink_background`, `purple`, `purple_background`, `red`, `red_background`, `yellow`, `yellow_background` → classes `nf-c-default`, `nf-c-blue`, `nf-c-fond-bleu`… ; `lireMarqueur(ligne): {couleur: string | null, ligneNette: string}` **pure** ; `poserMarqueur(ligne, couleur): string` **pure** ; **`plageMarqueur(ligne, offsetLigne): {de: number, à: number} | null`** pure (plage du marqueur dans le document — relecture n° 2 B1 : le masquage se fait par **`Decoration.mark({class: "nf-marqueur-masque"})`** + CSS `display: none`, **jamais par LineDecoration** qui ne peut masquer qu'une ligne entière) ; prédicat de révélation **réutilisant celui de 6b** (`selection.ranges.some(r => r.from <= à && r.to >= de)`) ; état par chemin de fichier, `eq()` correct (discipline 6b) ; lecture : **`appliquerCouleurLecture(el: HTMLElement, texteSection: string): HTMLElement`** pure — le marqueur n'existe pas dans le HTML rendu (les `%%…%%` sont masqués nativement), la source de vérité est le **texte brut de la section** via `ctx.getSectionInfo(el).text` (relecture I3) ; entrées « Couleur » dans le catalogue slash, la toolbar et le menu « … » (19 sous-items, libellés i18n).
 
-- [ ] **Step 1 : tests purs** — `lireMarqueur` : extrait `bleu` de `Texte %%couleur: bleu%%` ; ligne sans marqueur → `null` + ligne intacte ; casse ignorée ; **marqueur dans une ligne contenant déjà `%%…%%`** (commentaire utilisateur) géré sans ambiguïté ; `poserMarqueur` remplace une couleur existante.
+- [ ] **Step 1 : tests purs** — `lireMarqueur`/`poserMarqueur` (casse, commentaire utilisateur `%%…%%` déjà présent, remplacement) ; `plageMarqueur` : plage exacte du marqueur, `null` sans marqueur ; **`Object.keys(CLASSES_COULEURS).length === 19`** (relecture m1) ; `appliquerCouleurLecture` (jsdom, texteSection factice) : classe `nf-c-*` posée, sans marqueur → aucun changement.
 - [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** marqueur + postprocessor lecture (jsdom : bloc avec marqueur → classe appliquée, marqueur masqué) + extension CM6 (vérification manuelle scriptée : marqueur invisible hors curseur, visible sur la ligne).
-- [ ] **Step 4 : run + build + vérification manuelle scriptée** — les 19 couleurs rendues en clair et sombre ; menu « … » → Couleur → la ligne change de classe.
-- [ ] **Step 5 : commit** — `feat: couleurs de bloc par marqueur (19 couleurs Notion)`
+- [ ] **Step 3 : implémenter** marqueur + `postprocess.ts` (branché sur `getSectionInfo`) + extension CM6 (`Decoration.mark` masqué, révélé sous le curseur) + entrées Couleur (catalogue, toolbar, menu « … »).
+- [ ] **Step 4 : run + build + vérification manuelle scriptée** — les 19 couleurs en clair **et sombre** (palette par thème dans `styles.css`) ; menu « … » → Couleur → la ligne change de classe ; marqueur invisible hors curseur, visible dessus.
+- [ ] **Step 5 : commit** — `feat: couleurs de bloc par marqueur (19 couleurs Notion, masquage par Decoration.mark)`
 
 ### Tâche 14 : application automatique de modèles par dossier
 
-**Fichiers :** créer `src/modeles/auto.ts`, `tests/modeles/auto.test.ts` ; modifier `src/settings.ts` (réglages `modelesAutoActives`, `modelesAuto: {dossier, modele}[]`), `src/main.ts`, `src/i18n.ts`
+**Fichiers :** créer `src/modeles/auto.ts`, `tests/modeles/auto.test.ts` ; modifier `src/settings.ts` (réglages `modelesAutoActives`, `modelesAuto: {dossier, modele}[]`), `src/main.ts`, `src/i18n.ts`, `src/interop-obsidian.ts` (détection Templater)
 
 **Interfaces :**
-- Produit : `remplirModele(modele: string, contexte: {titre: string, date: string, heure: string}): string` **pure** (remplace `{{titre}}`, `{{date}}`, `{{heure}}`, laisse le reste intact) ; `reglePour(chemin: string, regles: {dossier: string, modele: string}[]): {modele: string} | null` **pure** (la règle **au dossier le plus profond** gagne ; fichier à la racine → règle `""` possible) ; hook `vault.on("create")` : fichier `.md` **vide** dans un dossier réglé → remplissage (jamais un fichier non vide — même garde-fou que Templater) ; **détection Templater** : au chargement, si `app.plugins.plugins["templater-obsidian"]` est actif avec un déclencheur sur un dossier réglé → `Notice` d'avertissement et désactivation du réglage (coexistence, décision design).
+- Produit : `remplirModele(modele: string, contexte: {titre: string, date: string, heure: string}): string` **pure** (remplace `{{titre}}`, `{{date}}` — format **`YYYY-MM-DD` ISO**, `{{heure}}` — format **`HH:mm`**, laisses tels quels sinon) ; `reglePour(chemin, regles): {modele} | null` **pure** — correspondance **par segments de chemin** (`chemin === dossier || chemin.startsWith(dossier + "/")`, casse et séparateurs normalisés ; relecture I6) ; hook `vault.on("create")` : fichier `.md` **vide** dans un dossier réglé → remplissage, avec **garde anti-flood** (relecture I5 : drapeau posé sur `workspace.onLayoutReady` — ignorer les « create » de l'indexation initiale — et filtre `file.stat.ctime` proche de l'instant) ; **détection Templater** via `src/interop-obsidian.ts` (accès non officiel — relecture m3) : **double condition** (déclencheur Templater actif **et** chevauchement de dossiers réglés) → `Notice` d'avertissement et désactivation du réglage pour ces dossiers.
 
-- [ ] **Step 1 : tests purs** — `remplirModele` remplace les trois placeholders et conserve le YAML ; `reglePour` : règle la plus spécifique gagne (`02 Notes` bat `02`), aucune règle → `null`, fichier à la racine avec règle `""` → appliquée.
+- [ ] **Step 1 : tests purs** — `remplirModele` remplace les trois placeholders (valeurs exactes attendues : `2026-12-03`, `22:30`) et conserve le YAML ; `reglePour` : `02 Notes` matche `02 Notes/foo.md` ; **`0203 X` ne matche PAS `02`** ; casse insensible ; slash final toléré ; règle la plus profonde gagne ; aucune règle → `null`.
 - [ ] **Step 2 : run** — FAIL.
 - [ ] **Step 3 : implémenter** les deux fonctions pures + le hook de création (avec garde fichier vide) + la détection Templater.
 - [ ] **Step 4 : run + build** — PASS.
@@ -251,12 +269,12 @@
 
 ### Tâche 15 : styles globaux des titres et blocs
 
-**Fichiers :** créer `src/styles/variables.ts`, `tests/styles/variables.test.ts` ; modifier `src/settings.ts` (section Styles), `src/styles/panneau.ts` (onglet réglages), `styles.css`, `src/main.ts`
+**Fichiers :** créer `src/styles/variables.ts`, `tests/styles/variables.test.ts` ; modifier `src/settings.ts` (section Styles), `src/styles/panneau.ts` (onglet réglages), `src/i18n.ts` (relecture m4), `styles.css`, `src/main.ts`
 
 **Interfaces :**
-- Produit : `StylesGlobaux = {h1: {couleur?, gras?}, h2: {...}, h3: {...}, bloc: {couleur?}}` (couleurs parmi les 19 de `CLASSES_COULEURS`, défauts vides = héritage) ; `versVariablesCss(styles: StylesGlobaux): Record<string, string>` **pure** — produit `{"--nf-h1-couleur": "#…", "--nf-h1-gras": "800", "--nf-bloc-couleur": "…"}` en omettant les champs vides ; application : `body` reçoit chaque variable au chargement et à chaque changement ; `styles.css` consomme (`h1 { color: var(--nf-h1-couleur, inherit); font-weight: var(--nf-h1-gras, inherit); }` etc.) ; **les marqueurs `%%couleur%%` locaux priment** (spécificité : la classe de ligne s'applique après la variable).
+- Produit : `StylesGlobaux = {h1: {couleur?, gras?}, h2: {...}, h3: {...}, bloc: {couleur?}}` (couleurs parmi les 19 de `CLASSES_COULEURS`, défauts vides = héritage) ; `versVariablesCss(styles): Record<string, string>` **pure** — les variables portent **la clé de palette, pas l'hex** (relecture I9) : `{"--nf-h1-couleur": "var(--nf-palette-green)", "--nf-h1-gras": "800"}`, champs vides omis (héritage) ; **la palette par thème vit dans `styles.css`** (`:root` et `body.theme-dark` surchargent chaque `--nf-palette-*`) — des hex fixes casseraient le sombre ; `--nf-bloc-couleur` est consommée par les **blocs stylés sans couleur propre** (defaults de card/label/progress) ; application sur `body` au chargement et à chaque changement ; **les marqueurs `%%couleur%%` locaux priment** (la classe de ligne s'applique après la variable).
 
-- [ ] **Step 1 : tests purs** — `versVariablesCss` produit les variables pour les champs définis ; champs vides → variable absente (héritage) ; les 19 couleurs acceptées, couleur inconnue → ignorée avec avertissement.
+- [ ] **Step 1 : tests purs** — `versVariablesCss` produit les variables (clés de palette) pour les champs définis ; champs vides → variable absente (héritage) ; les 19 clés acceptées, couleur inconnue → ignorée avec avertissement.
 - [ ] **Step 2 : run** — FAIL.
 - [ ] **Step 3 : implémenter** `versVariablesCss` + panneau réglages (couleurs par liste des 19, case gras par niveau) + application sur `body`.
 - [ ] **Step 4 : run + build** — PASS.
@@ -269,23 +287,23 @@
 
 **Interfaces :**
 - Consomme : pattern de marqueur éprouvé en tâche 13 (`%%…%%`).
-- Produit : `lireStyleListe(ligne: string): {style: string | null, ligneNette: string}` **pure** — marqueur `%%puces: ✦%%` (emoji/caractère) ou `%%puces: nom-de-preset%%` sur la **première ligne de la liste** ; `PRESETS_PUCES` (étoile ✦, flèche ▸, chevron ›, carré ▪, cercle ○) ; extension CM6 : depuis la ligne marquée, étendre la classe `nf-liste--{style}` à **toutes les lignes de la liste** (LineDecoration) et masquer le marqueur hors curseur ; postprocessor lecture : classe posée sur l'élément `ul`/`ol` ; `styles.css` : `list-style-type: "✦ "` en CSS pur + couleur de puce.
+- Produit : `lireStyleListe(ligne: string): {style: string | null, ligneNette: string}` **pure** — marqueur `%%puces: ✦%%` (emoji/caractère) ou `%%puces: nom-de-preset%%` sur la **première ligne de la liste** ; `PRESETS_PUCES` (étoile ✦, flèche ▸, chevron ›, carré ▪, cercle ○) ; **`plageListe(noeud: NoeudSyntaxe, ligneMarquee: number): {de: number, à: number} | null`** **pure sur arbres fabriqués** (modèle `blocAtomique`, T9 — relecture I7) ; extension CM6 : classe `nf-liste--{style}` posée sur les lignes de la plage (`LineDecoration` de classe — valide ici) et **marqueur masqué par `Decoration.mark` comme en T13** (jamais LineDecoration pour masquer) ; postprocessor lecture (`src/listes/postprocess.ts` — relecture m5) : classe posée sur l'élément `ul`/`ol` ; `styles.css` : `list-style-type: "✦ "` en CSS pur + couleur de puce.
 
-- [ ] **Step 1 : tests purs** — extraction du style ; ligne sans marqueur → `null` ; preset nommé → caractère ; marqueur sur une ligne de liste **non première** → ignoré ; **liste interrompue par un paragraphe** → la liste suivante sans marqueur n'hérite pas.
+- [ ] **Step 1 : tests purs** — extraction du style ; ligne sans marqueur → `null` ; preset nommé → caractère ; marqueur sur une ligne de liste **non première** → ignoré ; **`plageListe`** : liste simple, **sous-listes incluses dans la plage**, **arrêt au paragraphe** (liste suivante non héritée), liste en fin de document.
 - [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** marqueur + détection de plage de liste + decorations + postprocessor + styles.
+- [ ] **Step 3 : implémenter** marqueur + `plageListe` + decorations + postprocessor (`src/listes/postprocess.ts`) + styles.
 - [ ] **Step 4 : run + build + vérification manuelle scriptée** — liste à ✦ et liste à 🌟 dans la même note ; sous-listes conservent le style parent.
 - [ ] **Step 5 : commit** — `feat: listes à puces personnalisées (icônes, presets, couleurs)`
 
 ### Tâche 17 : bibliothèque d'images (bandeaux et illustrations)
 
-**Fichiers :** créer `src/bibliotheque/index.ts`, `src/bibliotheque/picker.ts`, `tests/bibliotheque/index.test.ts` ; modifier `src/settings.ts` (`dossierBibliotheque`, défaut `05 Pièces jointes/Bibliothèque`), `src/main.ts` (deux commandes), `styles.css`
+**Fichiers :** créer `src/bibliotheque/index.ts`, `src/bibliotheque/picker.ts`, `src/i18n.ts` (relecture m4), `tests/bibliotheque/index.test.ts` ; modifier `src/settings.ts` (`dossierBibliotheque`, défaut `05 Pièces jointes/Bibliothèque`), `src/main.ts` (deux commandes), `styles.css`
 
 **Interfaces :**
-- Produit : `listerImages(app, dossier: string, extensions: string[]): {chemin: string, nom: string, taille: number}[]` — récursive, extensions image (png/jpg/jpeg/webp/gif/svg) ; **Modal en grille** : vignettes via `app.vault.getResourcePath`, recherche par nom, clic = insérer, Entrée = bannière ; deux **commandes** : « Bibliothèque : insérer une illustration » (embed `![[chemin]]` au curseur) et « Bibliothèque : définir comme bannière » (propriété `banner` via processFrontMatter — même garde TFile/erreurs que la tâche 5).
+- Produit : `listerImages(app, dossier: string, extensions: string[]): {chemin: string, nom: string, taille: number}[]` — récursive, extensions image (png/jpg/jpeg/webp/gif/svg), **tri par nom** (relecture m7) ; **`filtrerImages(images, requete): ImageInfo[]`** **pure** — recherche de la modal, testée jsdom (relecture m7) ; **Modal en grille recevant `mode: "inserer" | "banniere"` fixé par la commande appelante** (relecture I8 — pas de geste ambigu), navigation clavier de la grille (continuité ARIA de 8b), vignettes via `app.vault.getResourcePath` ; deux **commandes** : « Bibliothèque : insérer une illustration » (embed `![[chemin]]` au curseur, mode inserer) et « Bibliothèque : définir comme bannière » (propriété `banner` via processFrontMatter — même garde TFile/erreurs que la tâche 5, mode banniere).
 - Prior art recommandé pour les besoins généraux : `image-picker`, `media-atlas` (décision design).
 
-- [ ] **Step 1 : tests** — `listerImages` sur une arborescence factice : récursivité, filtrage extensions, tri par nom ; dossier inexistant → liste vide sans exception.
+- [ ] **Step 1 : tests** — `listerImages` sur une arborescence factice : récursivité, filtrage extensions, **tri par nom**, dossier inexistant → liste vide sans exception ; **`filtrerImages`** : sous-chaîne insensible à la casse sur le nom, requête vide → tout.
 - [ ] **Step 2 : run** — FAIL.
 - [ ] **Step 3 : implémenter** index + modal + deux commandes.
 - [ ] **Step 4 : run + build** — PASS.
