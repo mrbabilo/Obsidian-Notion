@@ -12,3 +12,6 @@ build/
 
 # Produit de build (livré en release, jamais versionné)
 main.js
+
+# Cache vitest
+.vitest/
