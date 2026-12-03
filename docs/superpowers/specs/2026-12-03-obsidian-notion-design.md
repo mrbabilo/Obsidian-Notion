@@ -58,6 +58,7 @@ Obsidian est puissant mais inconfortable : l'édition et le menu slash y sont ju
 - **Cartographie d'import Notion validée** : sous-pages → sous-dossiers · liens → wikilinks `[[ ]]` · relation → liste de `[[wikilinks]]` · rollup/formule → valeurs figées en texte marquées « import » · personne → texte · boutons → bloc-bouton à reconfigurer · vues Notion → vues Bases quand un équivalent existe (tableau/cartes), sinon signalées.
 - **Tests sur les vrais environnements** de l'auteur : espace Notion réel via un jeton d'intégration dédié ; site WordPress réel avec un article de test pour la mise au point.
 - **Interface en français d'abord**, chaînes centralisées dans un fichier unique (prêt pour i18n ultérieur).
+- **Phasage des décisions** (relecture critique) : la chaîne de secours banner → cover → image s'applique à l'`image` des **cartes dès la v1** ; les bannières de note restent l'affaire de Pixel Banner (non dupliquées) ; la recherche floue de la v1 est un **score léger** (position et nature du match) sur le filtrage par mots-clés, sans bibliothèque floue dédiée.
 
 ## Choix tranchés par le concepteur (à relire par l'auteur)
 
