@@ -4,7 +4,7 @@ import NotionFlowPlugin from "../../src/main";
 import { t } from "../../src/i18n";
 import { creerElementBloc, rendreBloc, resoudreImage, urlImage } from "../../src/blocs/rendu";
 import { TYPES_BLOC, type BlocConfig, type ContexteRendu, type TypeBloc } from "../../src/blocs/types";
-import { creerApp, enregistrementsDe } from "../mocks/obsidian";
+import { creerApp, enregistrementsDe, type Component } from "../mocks/obsidian";
 
 /** Faux coffre : des fichiers par chemin, un frontmatter par chemin, des ressources servies en `app://`. */
 function creerContexte(options: {
@@ -269,6 +269,19 @@ describe("creerElementBloc — progress", () => {
 	});
 });
 
+describe("creerElementBloc — progress, pourcentage écrit", () => {
+	it("accepte « 40% » (le % est retiré) pour une progression", () => {
+		const el = creerElementBloc("progress", { type: "progress", propriete: "avancement" }, creerContexte({ frontmatter: { avancement: "40%" } }));
+		expect(el.querySelector<HTMLElement>(".nf-progress__remplissage")?.style.width).toBe("40%");
+		expect(el.classList.contains("nf-progress--vide")).toBe(false);
+	});
+
+	it("« 40% » n'est pas une note valide pour un rating", () => {
+		const el = creerElementBloc("rating", { type: "rating", propriete: "note", max: 5 }, creerContexte({ frontmatter: { note: "4%" } }));
+		expect(el.classList.contains("nf-rating--vide")).toBe(true);
+	});
+});
+
 describe("creerElementBloc — rating", () => {
 	const config: BlocConfig = { type: "rating", propriete: "note", max: 5 };
 
@@ -407,6 +420,11 @@ describe("rendreBloc — du texte du fence à l'élément", () => {
 	});
 });
 
+/** Contexte de post-traitement minimal : chemin de la note et `addChild` (charge l'enfant, comme Obsidian). */
+function contexteMarkdown(sourcePath: string): MarkdownPostProcessorContext {
+	return { sourcePath, addChild: (enfant: Component) => enfant.load() } as unknown as MarkdownPostProcessorContext;
+}
+
 describe("processeurs de blocs enregistrés par le plugin", () => {
 	const manifeste = { id: "obsidian-notion", name: "Notion Flow" } as PluginManifest;
 
@@ -425,13 +443,13 @@ describe("processeurs de blocs enregistrés par le plugin", () => {
 		const rating = traitements.find((p) => p.langage === "rating");
 		expect(rating).toBeDefined();
 		const el = document.createElement("div");
-		await rating?.gestionnaire("propriete: note\nmax: 5", el, { sourcePath: "Dossier/N.md" } as MarkdownPostProcessorContext);
+		await rating?.gestionnaire("propriete: note\nmax: 5", el, contexteMarkdown("Dossier/N.md"));
 		expect(el.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(4);
 
 		const carte = traitements.find((p) => p.langage === "card");
 		expect(carte).toBeDefined();
 		const el2 = document.createElement("div");
-		await carte?.gestionnaire("titre: [cassé", el2, { sourcePath: "Dossier/N.md" } as MarkdownPostProcessorContext);
+		await carte?.gestionnaire("titre: [cassé", el2, contexteMarkdown("Dossier/N.md"));
 		expect(el2.querySelector(".nf-erreur")).not.toBeNull();
 	});
 });

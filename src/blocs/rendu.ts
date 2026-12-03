@@ -1,6 +1,9 @@
-import type { TFile } from "obsidian";
+import type { Component, TFile } from "obsidian";
 import { t } from "../i18n";
 import { executerActions } from "./actions-bouton";
+import { majEvaluation, majProgression } from "./affichage-donnees";
+import { nombreDepuisValeur } from "./donnees";
+import { brancherDonnees } from "./liaison";
 import { parseBloc } from "./registre";
 import type { ActionBouton, BlocConfig, ContexteRendu, ErreurBloc, TypeBloc } from "./types";
 
@@ -12,6 +15,9 @@ import type { ActionBouton, BlocConfig, ContexteRendu, ErreurBloc, TypeBloc } fr
  * bouton agit (`accrocherActionsBouton` → `actions-bouton.ts`) : il peut lancer une commande
  * Obsidian, ouvrir ou créer une note, ouvrir un lien externe ou insérer un modèle dans l'éditeur.
  * Le live preview (tâche 6) réutilise ce rendu tel quel.
+ * Les blocs liés au frontmatter (progress, rating) sont rendus ici depuis le cache d'Obsidian ; leur
+ * rafraîchissement et l'écriture de la propriété sont dans `liaison.ts`, branchée par `rendreBloc`
+ * quand on lui donne un cycle de vie.
  * Tout texte venu du YAML de la note passe par `textContent` : jamais `innerHTML`.
  */
 
@@ -66,15 +72,9 @@ function proprieteFrontmatter(frontmatter: Frontmatter | undefined, nom: string)
 	return frontmatter[nom];
 }
 
-/** Nombre fini d'une propriété (nombre, ou texte numérique) ; `null` sinon. */
-function nombrePropriete(frontmatter: Frontmatter | undefined, nom: string): number | null {
-	const valeur = proprieteFrontmatter(frontmatter, nom);
-	if (typeof valeur === "number") return Number.isFinite(valeur) ? valeur : null;
-	if (typeof valeur === "string" && valeur.trim() !== "") {
-		const nombre = Number(valeur);
-		return Number.isFinite(nombre) ? nombre : null;
-	}
-	return null;
+/** Nombre fini d'une propriété (nombre, ou texte numérique ; « 40% » si `pourcentage`) ; `null` sinon. */
+function nombrePropriete(frontmatter: Frontmatter | undefined, nom: string, pourcentage = false): number | null {
+	return nombreDepuisValeur(proprieteFrontmatter(frontmatter, nom), { pourcentage });
 }
 
 // ───────────────────────── Images ─────────────────────────
@@ -217,46 +217,33 @@ function rendreEtiquette(config: Extract<BlocConfig, { type: "label" }>): HTMLEl
 	return creer("span", couleur === null ? ["nf-label"] : ["nf-label", couleur], config.texte);
 }
 
+/**
+ * Rendu initial, **synchrone**, à partir du cache de métadonnées d'Obsidian. Si le cache n'est pas
+ * encore prêt, le bloc s'affiche à l'état vide ; la liaison aux données ({@link brancherDonnees})
+ * relit alors la note et complète l'affichage.
+ */
 function rendreProgression(config: Extract<BlocConfig, { type: "progress" }>, ctx: ContexteRendu): HTMLElement {
-	const valeur = nombrePropriete(lireFrontmatter(ctx), config.propriete);
-	const racine = creer("div", valeur === null ? ["nf-progress", "nf-progress--vide"] : ["nf-progress"]);
+	const racine = creer("div", ["nf-progress"]);
 	const piste = creer("div", ["nf-progress__piste"]);
 	piste.setAttribute("role", "progressbar");
 	piste.setAttribute("aria-label", t("bloc.progress.libelle", { propriete: config.propriete }));
 	piste.setAttribute("aria-valuemin", "0");
 	piste.setAttribute("aria-valuemax", "100");
-	const remplissage = creer("div", ["nf-progress__remplissage"]);
-	piste.append(remplissage);
-	racine.append(piste);
-
-	if (valeur === null) {
-		remplissage.style.width = "0%";
-		piste.setAttribute("aria-valuetext", t("bloc.progress.vide"));
-		racine.append(creer("span", ["nf-progress__valeur"], t("bloc.progress.vide")));
-	} else {
-		const borne = Math.min(100, Math.max(0, valeur));
-		remplissage.style.width = `${borne}%`;
-		piste.setAttribute("aria-valuenow", String(Math.round(borne)));
-		racine.append(creer("span", ["nf-progress__valeur"], `${Math.round(borne)} %`));
-	}
+	piste.append(creer("div", ["nf-progress__remplissage"]));
+	racine.append(piste, creer("span", ["nf-progress__valeur"]));
+	majProgression(racine, nombrePropriete(lireFrontmatter(ctx), config.propriete, true));
 	return racine;
 }
 
 function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: ContexteRendu): HTMLElement {
-	const brute = nombrePropriete(lireFrontmatter(ctx), config.propriete);
-	const note = brute === null ? null : Math.min(config.max, Math.max(0, Math.round(brute)));
-	const racine = creer("div", note === null ? ["nf-rating", "nf-rating--vide"] : ["nf-rating"]);
+	const racine = creer("div", ["nf-rating"]);
 	racine.setAttribute("role", "img");
-	racine.setAttribute(
-		"aria-label",
-		note === null ? t("bloc.rating.vide") : t("bloc.rating.libelle", { valeur: note, max: config.max }),
-	);
 	for (let rang = 1; rang <= config.max; rang++) {
-		const pleine = note !== null && rang <= note;
-		const etoile = creer("span", pleine ? ["nf-rating__etoile", "nf-rating__etoile--pleine"] : ["nf-rating__etoile"], pleine ? "★" : "☆");
+		const etoile = creer("span", ["nf-rating__etoile"]);
 		etoile.setAttribute("aria-hidden", "true");
 		racine.append(etoile);
 	}
+	majEvaluation(racine, nombrePropriete(lireFrontmatter(ctx), config.propriete), config.max);
 	return racine;
 }
 
@@ -287,14 +274,33 @@ export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: Contex
 /**
  * Du texte d'un fence à l'élément affiché : lit, valide, rend. Remplace le contenu de `el`.
  * Ne lève jamais (appelé par Obsidian dans le rendu d'une note).
+ *
+ * Avec `cycle` (le composant dont la durée de vie est celle du bloc : un `MarkdownRenderChild` en
+ * lecture), les blocs liés au frontmatter (progress, rating) sont branchés sur leurs données :
+ * rafraîchissement quand la propriété change, écriture au clic. Sans `cycle`, le rendu reste
+ * statique (lu une fois). Le live preview (tâche 6) fournit son propre `cycle`.
  */
-export function rendreBloc(type: TypeBloc, source: string, el: HTMLElement, ctx: ContexteRendu): void {
+export function rendreBloc(
+	type: TypeBloc,
+	source: string,
+	el: HTMLElement,
+	ctx: ContexteRendu,
+	cycle?: Component,
+): void {
 	let rendu: HTMLElement;
+	let config: BlocConfig | undefined;
 	try {
 		const analyse = parseBloc(type, source);
 		rendu = analyse.ok ? creerElementBloc(type, analyse.valeur, ctx) : creerElementErreur(analyse.erreur);
+		if (analyse.ok) config = analyse.valeur;
 	} catch {
 		rendu = creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
 	}
 	el.replaceChildren(rendu);
+	if (config === undefined || cycle === undefined) return;
+	try {
+		brancherDonnees(rendu, type, config, ctx, cycle);
+	} catch {
+		// Le bloc reste affiché tel que rendu (lecture seule) : la liaison est un confort, pas une condition.
+	}
 }

@@ -11,7 +11,9 @@
 import type { Extension } from "@codemirror/state";
 import type {
 	App,
+	Component as ComposantReel,
 	Editor,
+	EventRef,
 	MarkdownViewModeType,
 	TFile,
 	MarkdownPostProcessor,
@@ -21,9 +23,124 @@ import type {
 	PluginSettingTab as PluginSettingTabReel,
 } from "obsidian";
 
+/**
+ * Réplique du cycle de vie de `Component` : `load()` charge puis charge les enfants ajoutés,
+ * `unload()` décharge les enfants, exécute les nettoyages enregistrés (`register`, `registerEvent`)
+ * puis appelle `onunload()`. Un composant déchargé ne se décharge pas deux fois.
+ */
 export class Component {
+	private charge = false;
+	private enfants: Component[] = [];
+	private nettoyages: (() => unknown)[] = [];
+
+	load(): void {
+		if (this.charge) return;
+		this.charge = true;
+		this.onload();
+		for (const enfant of this.enfants) enfant.load();
+	}
+
+	unload(): void {
+		if (!this.charge) return;
+		this.charge = false;
+		for (const enfant of this.enfants.splice(0)) enfant.unload();
+		for (const nettoyage of this.nettoyages.splice(0)) nettoyage();
+		this.onunload();
+	}
+
 	onload(): void {}
 	onunload(): void {}
+
+	addChild<T extends Component>(composant: T): T {
+		this.enfants.push(composant);
+		if (this.charge) composant.load();
+		return composant;
+	}
+
+	removeChild<T extends Component>(composant: T): T {
+		const rang = this.enfants.indexOf(composant);
+		if (rang >= 0) this.enfants.splice(rang, 1);
+		composant.unload();
+		return composant;
+	}
+
+	register(rappel: () => unknown): void {
+		this.nettoyages.push(rappel);
+	}
+
+	/** Écouteur DOM retiré au déchargement (signature réduite à l'usage : élément, type, rappel). */
+	registerDomEvent(el: HTMLElement | Window | Document, type: string, callback: (evenement: never) => unknown, options?: boolean | AddEventListenerOptions): void {
+		el.addEventListener(type, callback as EventListener, options);
+		this.register(() => el.removeEventListener(type, callback as EventListener, options));
+	}
+
+	/** Minuterie arrêtée au déchargement ; renvoie l'identifiant, comme le vrai. */
+	registerInterval(id: number): number {
+		this.register(() => window.clearInterval(id));
+		return id;
+	}
+
+	/** Comme le vrai : le désabonnement passe par `eventRef.e.offref(eventRef)`. */
+	registerEvent(eventRef: EventRef): void {
+		this.register(() => (eventRef as unknown as ReferenceEvenement).e.offref(eventRef));
+	}
+}
+
+/**
+ * Composant de test chargé, typé comme le vrai `Component` (les membres privés du mock en font un
+ * type nominalement distinct : ce cast évite d'en fuir dans les signatures du code testé).
+ */
+export function creerCycle(): ComposantReel {
+	const cycle = new Component();
+	cycle.load();
+	return cycle as unknown as ComposantReel;
+}
+
+/** Forme interne (non typée par l'API publique) d'une `EventRef` : l'émetteur et le rappel. */
+interface ReferenceEvenement {
+	e: Events;
+	name: string;
+	fn: (...args: never[]) => unknown;
+}
+
+/** Réplique de `Events` : `on` / `offref` / `trigger`, synchrones. */
+export class Events {
+	private abonnes: ReferenceEvenement[] = [];
+
+	on(name: string, callback: (...data: never[]) => unknown): EventRef {
+		const reference: ReferenceEvenement = { e: this, name, fn: callback };
+		this.abonnes.push(reference);
+		return reference as unknown as EventRef;
+	}
+
+	off(name: string, callback: (...data: never[]) => unknown): void {
+		this.abonnes = this.abonnes.filter((a) => !(a.name === name && a.fn === callback));
+	}
+
+	offref(eventRef: EventRef): void {
+		this.abonnes = this.abonnes.filter((a) => a !== (eventRef as unknown as ReferenceEvenement));
+	}
+
+	trigger(name: string, ...data: unknown[]): void {
+		for (const abonne of [...this.abonnes]) {
+			if (abonne.name === name) (abonne.fn as (...args: unknown[]) => unknown)(...data);
+		}
+	}
+
+	/** Nombre d'abonnés (hors API réelle) : pour vérifier l'absence de fuite d'écouteurs. */
+	nombreAbonnes(name?: string): number {
+		return this.abonnes.filter((a) => name === undefined || a.name === name).length;
+	}
+}
+
+/** Réplique de `MarkdownRenderChild` : un composant rattaché à un élément. */
+export class MarkdownRenderChild extends Component {
+	containerEl: HTMLElement;
+
+	constructor(containerEl: HTMLElement) {
+		super();
+		this.containerEl = containerEl;
+	}
 }
 
 /** Ce que le mock a retenu des enregistrements demandés par un plugin. */

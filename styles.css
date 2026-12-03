@@ -143,3 +143,22 @@
 .nf-rating--vide {
 	opacity: 0.7;
 }
+
+/* Évaluation liée à une propriété : les étoiles se cliquent et se focalisent au clavier. */
+.nf-rating--interactif .nf-rating__etoile {
+	cursor: pointer;
+	border-radius: var(--radius-s);
+}
+
+.nf-rating--interactif .nf-rating__etoile:hover {
+	color: var(--color-yellow, var(--interactive-accent));
+}
+
+.nf-rating--interactif .nf-rating__etoile:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+.nf-rating--interactif[aria-busy="true"] {
+	cursor: progress;
+}
