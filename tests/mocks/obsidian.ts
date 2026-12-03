@@ -50,6 +50,40 @@ export function enregistrementsDe(plugin: object): EnregistrementsPlugin {
 	return trouves;
 }
 
+/**
+ * Réplique de `Notice` : au lieu d'afficher, retient chaque message dans {@link notices}
+ * (le test relit ce qui aurait été montré à l'utilisateur). Signature fidèle :
+ * `new Notice(message, duration?)`.
+ */
+export class Notice {
+	readonly message: string | DocumentFragment;
+	readonly duration: number | undefined;
+
+	constructor(message: string | DocumentFragment, duration?: number) {
+		this.message = message;
+		this.duration = duration;
+		notices.push(this);
+	}
+
+	setMessage(_message: string | DocumentFragment): this {
+		return this;
+	}
+
+	hide(): void {}
+}
+
+/** Notices créées depuis le dernier {@link viderNotices}, dans l'ordre. */
+export const notices: Notice[] = [];
+
+/** Textes des notices créées, pour les assertions. */
+export function messagesNotices(): string[] {
+	return notices.map((n) => (typeof n.message === "string" ? n.message : (n.message.textContent ?? "")));
+}
+
+export function viderNotices(): void {
+	notices.length = 0;
+}
+
 export class Plugin extends Component {
 	app: App;
 	manifest: PluginManifest;

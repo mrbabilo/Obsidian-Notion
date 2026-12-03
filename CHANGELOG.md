@@ -7,3 +7,4 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
 - Création du projet.
 - Rendu en lecture des cinq blocs stylés (button, card, label, progress, rating), erreurs de configuration affichées dans la note, premiers styles `nf-*`, chaîne de secours d'image banner → cover → image pour les cartes.
+- Actions du bouton : commande Obsidian (via l'API non officielle `executeCommandById`, isolée dans `src/interop-obsidian.ts`), ouverture d'un lien externe (http, https et mailto seulement), ouverture d'une note, insertion de texte au curseur ; chaque échec est signalé par une notice, les actions s'enchaînent dans l'ordre et le bouton est désactivé pendant l'exécution.

@@ -1,5 +1,6 @@
 import type { TFile } from "obsidian";
 import { t } from "../i18n";
+import { executerActions } from "./actions-bouton";
 import { parseBloc } from "./registre";
 import type { ActionBouton, BlocConfig, ContexteRendu, ErreurBloc, TypeBloc } from "./types";
 
@@ -143,15 +144,26 @@ export function urlImage(reference: string, ctx: ContexteRendu): string | null {
 // ───────────────────────── Blocs ─────────────────────────
 
 /**
- * Point d'accroche de la tâche 4 : c'est ici que le clic du bouton exécutera ses actions
- * (`executerAction(action, app, ctx.sourcePath)` pour chacune, dans l'ordre). Au rendu en lecture
- * de la tâche 3, le bouton n'a pas encore de comportement.
+ * Un clic exécute les actions du bouton dans l'ordre, une à la fois ({@link executerActions}) ;
+ * une action en échec est signalée par une notice et n'empêche pas les suivantes.
+ * Anti-double-clic : le bouton est désactivé pendant l'exécution, puis réactivé quoi qu'il arrive.
  */
 export function accrocherActionsBouton(
-	_bouton: HTMLButtonElement,
-	_actions: readonly ActionBouton[],
-	_ctx: ContexteRendu,
-): void {}
+	bouton: HTMLButtonElement,
+	actions: readonly ActionBouton[],
+	ctx: ContexteRendu,
+): void {
+	bouton.addEventListener("click", () => {
+		if (bouton.disabled) return;
+		bouton.disabled = true;
+		bouton.setAttribute("aria-busy", "true");
+		// `executerActions` ne rejette jamais ; `finally` garantit malgré tout la réactivation.
+		void executerActions(actions, ctx.app, ctx.sourcePath).finally(() => {
+			bouton.disabled = false;
+			bouton.removeAttribute("aria-busy");
+		});
+	});
+}
 
 function rendreBouton(config: Extract<BlocConfig, { type: "button" }>, ctx: ContexteRendu): HTMLElement {
 	const racine = creer("div", ["nf-button"]);
