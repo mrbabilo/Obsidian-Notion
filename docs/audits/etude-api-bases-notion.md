@@ -1,6 +1,7 @@
 # Étude de l'API Notion — tables et bases de données
 
 2026-12-03 · Rapport d'étude pour le projet **obsidian-notion** (plugin Obsidian « façon Notion »).
+> Généralisé dans SavoirIA : notion-api-pieges-dates-importeur
 Objectifs : (a) nourrir l'**import v2** depuis Notion, (b) établir la correspondance avec les **Bases d'Obsidian** (cœur 1.9+ : vues table/cards/list/kanban/map, formules, filtres, tris — **pas** de relations ni rollups natifs ; les backlinks/Dataview comptent les liens).
 
 Méthode : lecture des sources officielles Notion (versions `.md` brutes de developers.notion.com, index `llms.txt`), de la doc d'aide Notion (`notion.com/help`) et de la doc Obsidian (`help.obsidian.md`), confrontation avec les observations réelles sur le compte de l'auteur (base « MATHS • Fiches » : 13 propriétés dont 7 relations et 2 rollups, 8 vues, format data source avec schéma SQLite, page-layout cover/title/properties/discussions/editor). Lecture seule : rien d'installé, rien de commité.

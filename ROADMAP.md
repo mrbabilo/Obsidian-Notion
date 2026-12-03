@@ -4,8 +4,11 @@
 
 ## En cours
 
-- **v1 — expérience d'édition** : menu slash riche (CodeMirror 6), poignées « + » / « … », toolbar de sélection, blocs stylés interactifs (bouton programmable, carte, étiquette, progression, évaluation), panneau de propriétés repliable, interface française
-- Design validé : [docs/superpowers/specs/2026-12-03-obsidian-notion-design.md](docs/superpowers/specs/2026-12-03-obsidian-notion-design.md)
+- **v1 — expérience d'édition** (18 tâches planifiées) : menu slash riche (CodeMirror 6), poignées « + » / « … », toolbar de sélection, blocs stylés interactifs (bouton programmable, carte, étiquette, progression, évaluation, **table des matières**), **couleurs de bloc par marqueur**, **modèles automatiques par dossier**, **styles globaux des titres/blocs**, **listes à puces personnalisées**, **bibliothèque d'images**, panneau de propriétés repliable, interface française
+- Design validé + relecture critique intégrée : [docs/superpowers/specs/2026-12-03-obsidian-notion-design.md](docs/superpowers/specs/2026-12-03-obsidian-notion-design.md)
+- Plan d'implémentation (18 tâches, TDD) : [docs/superpowers/plans/2026-12-03-v1-experience-edition.md](docs/superpowers/plans/2026-12-03-v1-experience-edition.md)
+- Études terminées : [docs/audits/](docs/audits/) — AFFiNE, AppFlowy, UI Notion connectée, inventaire des 32 blocs, API bases de données
+- **Prochaine étape : choisir le mode d'exécution (subagent-driven ou native) et lancer la tâche 1**
 
 ## À venir
 

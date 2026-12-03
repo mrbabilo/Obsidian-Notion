@@ -92,7 +92,7 @@ Obsidian est puissant mais inconfortable : l'édition et le menu slash y sont ju
 - Audit AFFiNE : `docs/audits/rapport-audit-affine.md` (34 chemins cités) — MIT.
 - Audit AppFlowy : `docs/audits/rapport-audit-appflowy.md` (53 chemins cités) — cœur AGPL (idées), éditeur dual AGPL/MPL (code MPL possible).
 - Note de mécaniques make.md 1.3.5 : `~/Outils/analyses/make-md-1.3.5/mecaniques.md` — aucun code, idées seules.
-- Notes de mécaniques Notion desktop et TheBrain 15 : `~/Outils/analyses/notion-desktop/mecaniques.md`, `~/Outils/analyses/thebrain-15/mecaniques.md` — aucun code, idées seules.
+- Notes de mécaniques Notion desktop et TheBrain 15 : `~/Outils/analyses/notion-desktop/mecaniques.md`, `~/Outils/analyses/thebrain-15/mecaniques.md` — aucun code, idées seules. Généralisé dans SavoirIA : etude-app-electron-installee-interface-locale-ou-servie
 - Registre officiel obsidian-releases (paysage concurrentiel, 73 plugins « notion »).
 
 ## Idées en réserve (phases ultérieures, non engagées)
