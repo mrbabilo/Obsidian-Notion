@@ -11,6 +11,9 @@
 import type { Extension } from "@codemirror/state";
 import type {
 	App,
+	Editor,
+	MarkdownViewModeType,
+	TFile,
 	MarkdownPostProcessor,
 	MarkdownPostProcessorContext,
 	Plugin as PluginReel,
@@ -48,6 +51,35 @@ export function enregistrementsDe(plugin: object): EnregistrementsPlugin {
 	const trouves = enregistrements.get(plugin);
 	if (!trouves) throw new Error("Ce plugin n'a pas été créé par le mock d'`obsidian`.");
 	return trouves;
+}
+
+/**
+ * Réplique de `MarkdownView` : seulement ce que lisent les actions (`file`, `editor`, `getMode()`).
+ * Le vrai constructeur prend un `WorkspaceLeaf` ; ici on construit par {@link creerVueMarkdown}.
+ * `getActiveViewOfType(MarkdownView)` des faux `workspace` de test s'appuie sur `instanceof`.
+ */
+export class MarkdownView extends Component {
+	file: TFile | null = null;
+	editor!: Editor;
+	private mode: MarkdownViewModeType = "source";
+
+	getMode(): MarkdownViewModeType {
+		return this.mode;
+	}
+
+	/** Réservé à {@link creerVueMarkdown}. */
+	fixerMode(mode: MarkdownViewModeType): void {
+		this.mode = mode;
+	}
+}
+
+/** Vue Markdown de test : fichier (par chemin), mode (`source` = édition, `preview` = lecture) et éditeur. */
+export function creerVueMarkdown(options: { chemin: string | null; mode: MarkdownViewModeType; editeur: Editor }): MarkdownView {
+	const vue = new MarkdownView();
+	vue.file = options.chemin === null ? null : ({ path: options.chemin } as TFile);
+	vue.editor = options.editeur;
+	vue.fixerMode(options.mode);
+	return vue;
 }
 
 /**

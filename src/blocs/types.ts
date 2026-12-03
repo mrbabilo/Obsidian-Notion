@@ -26,7 +26,11 @@ export type TypeAction = (typeof TYPES_ACTION)[number];
 
 export interface ActionBouton {
 	type: TypeAction;
-	/** Id de commande, URL, chemin de note ou chemin de modèle selon le type. Jamais vide. */
+	/**
+	 * Selon le type : id de commande (`command`), URL http(s) ou mailto (`url`), nom ou chemin de note,
+	 * avec `[[…]]` et `#Titre` tolérés (`open`), nom ou chemin de la note-modèle à insérer (`insert`).
+	 * Jamais vide.
+	 */
 	valeur: string;
 }
 

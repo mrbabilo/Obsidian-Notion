@@ -7,9 +7,11 @@ import type { ActionBouton, BlocConfig, ContexteRendu, ErreurBloc, TypeBloc } fr
 /*
  * Rendu en lecture des blocs stylés.
  *
- * `creerElementBloc` ne touche à rien d'autre qu'au DOM qu'il crée : il lit le coffre (frontmatter,
- * résolution des images) mais n'y écrit jamais, et ne dépend d'aucun état global. Le live
- * preview (tâche 6) le réutilise tel quel.
+ * `creerElementBloc` ne dépend d'aucun état global et ne touche qu'au DOM qu'il crée : au rendu, il
+ * lit le coffre (frontmatter, résolution des images) sans jamais y écrire. Seul le **clic** d'un
+ * bouton agit (`accrocherActionsBouton` → `actions-bouton.ts`) : il peut lancer une commande
+ * Obsidian, ouvrir ou créer une note, ouvrir un lien externe ou insérer un modèle dans l'éditeur.
+ * Le live preview (tâche 6) réutilise ce rendu tel quel.
  * Tout texte venu du YAML de la note passe par `textContent` : jamais `innerHTML`.
  */
 
@@ -166,10 +168,13 @@ export function accrocherActionsBouton(
 		bouton.disabled = true;
 		bouton.setAttribute("aria-busy", "true");
 		// `executerActions` ne rejette jamais ; `finally` garantit malgré tout la réactivation.
-		void executerActions(actions, ctx.app, ctx.sourcePath).finally(() => {
-			bouton.disabled = false;
-			bouton.removeAttribute("aria-busy");
-		});
+		void executerActions(actions, ctx.app, ctx.sourcePath)
+			.finally(() => {
+				bouton.disabled = false;
+				bouton.removeAttribute("aria-busy");
+			})
+			// Jamais de promesse rejetée non gérée, même si une évolution de `executerActions` venait à lever.
+			.catch(() => {});
 	});
 }
 
@@ -189,11 +194,12 @@ function rendreCarte(config: Extract<BlocConfig, { type: "card" }>, ctx: Context
 	const url = reference === null ? null : urlImage(reference, ctx);
 	if (url !== null) {
 		const image = creer("img", ["nf-card__image"]);
+		// Une image distante ne doit pas apprendre quelle note de l'utilisateur l'affiche.
+		// Posé avant `src` : le chargement démarre dès que `src` est défini.
+		if (/^https?:/i.test(url)) image.setAttribute("referrerpolicy", "no-referrer");
 		image.src = url;
 		image.alt = config.titre ?? "";
 		image.loading = "lazy";
-		// Une image distante ne doit pas apprendre quelle note de l'utilisateur l'affiche.
-		if (/^https?:/i.test(url)) image.setAttribute("referrerpolicy", "no-referrer");
 		racine.append(image);
 	}
 	if (config.titre !== undefined) racine.append(creer("div", ["nf-card__titre"], config.titre));

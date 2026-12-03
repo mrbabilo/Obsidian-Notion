@@ -1,33 +1,61 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { App } from "obsidian";
+import type { App, Editor, MarkdownViewModeType, TFile } from "obsidian";
 import { t } from "../../src/i18n";
 import { executerAction, executerActions } from "../../src/blocs/actions-bouton";
 import { creerElementBloc } from "../../src/blocs/rendu";
 import type { ActionBouton, BlocConfig, ContexteRendu } from "../../src/blocs/types";
-import { messagesNotices, viderNotices } from "../mocks/obsidian";
+import { MarkdownView, creerVueMarkdown, messagesNotices, viderNotices } from "../mocks/obsidian";
+
+interface OptionsEspions {
+	commandeExiste?: boolean;
+	ouvertureEchoue?: boolean;
+	/** Contenu de la note-modèle (trouvée sous le nom `Modele`) ; `null` ou absent : modèle introuvable. */
+	modele?: string | null;
+	/** Pas de vue Markdown active du tout. */
+	sansVue?: boolean;
+	/** `source` = édition (aperçu en direct compris), `preview` = lecture. Défaut : `source`. */
+	mode?: MarkdownViewModeType;
+	/** Chemin de la note affichée dans la vue active. Défaut : `Notes/N.md`. */
+	cheminVue?: string | null;
+}
 
 interface Espions {
 	app: App;
 	executeCommandById: ReturnType<typeof vi.fn<(id: string) => boolean>>;
 	openLinkText: ReturnType<typeof vi.fn<(lien: string, source: string) => Promise<void>>>;
 	replaceSelection: ReturnType<typeof vi.fn<(texte: string) => void>>;
+	getFirstLinkpathDest: ReturnType<typeof vi.fn<(lien: string, source: string) => TFile | null>>;
+	cachedRead: ReturnType<typeof vi.fn<(fichier: TFile) => Promise<string>>>;
 }
 
-/** Faux `app` : commandes, ouverture de lien et éditeur actif (désactivable). */
-function creerEspions(options: { commandeExiste?: boolean; sansEditeur?: boolean; ouvertureEchoue?: boolean } = {}): Espions {
+/** Faux `app` : commandes, ouverture de lien, résolution/lecture de modèle et vue Markdown active. */
+function creerEspions(options: OptionsEspions = {}): Espions {
 	const executeCommandById = vi.fn<(id: string) => boolean>(() => options.commandeExiste ?? true);
 	const openLinkText = vi.fn<(lien: string, source: string) => Promise<void>>(async () => {
 		if (options.ouvertureEchoue) throw new Error("échec d'ouverture");
 	});
 	const replaceSelection = vi.fn<(texte: string) => void>();
+	const getFirstLinkpathDest = vi.fn<(lien: string, source: string) => TFile | null>((lien) =>
+		lien === "Modele" && typeof options.modele === "string" ? ({ path: "Modeles/Modele.md" } as TFile) : null,
+	);
+	const cachedRead = vi.fn<(fichier: TFile) => Promise<string>>(async () => options.modele ?? "");
+	const vue = options.sansVue
+		? null
+		: creerVueMarkdown({
+				chemin: options.cheminVue === undefined ? "Notes/N.md" : options.cheminVue,
+				mode: options.mode ?? "source",
+				editeur: { replaceSelection } as unknown as Editor,
+			});
 	const app = {
 		commands: { executeCommandById },
 		workspace: {
 			openLinkText,
-			activeEditor: options.sansEditeur ? null : { editor: { replaceSelection } },
+			getActiveViewOfType: <T>(type: new (...args: never[]) => T): T | null => (vue instanceof type ? vue : null),
 		},
+		metadataCache: { getFirstLinkpathDest },
+		vault: { cachedRead },
 	} as unknown as App;
-	return { app, executeCommandById, openLinkText, replaceSelection };
+	return { app, executeCommandById, openLinkText, replaceSelection, getFirstLinkpathDest, cachedRead };
 }
 
 let ouvrir: ReturnType<typeof vi.spyOn>;
@@ -59,7 +87,7 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 		const { app } = creerEspions();
 		await executerAction({ type: "url", valeur: "https://exemple.org/page?a=1" }, app, "N.md");
 		expect(ouvrir).toHaveBeenCalledTimes(1);
-		expect(ouvrir.mock.calls[0]?.[0]).toBe("https://exemple.org/page?a=1");
+		expect(ouvrir).toHaveBeenCalledWith("https://exemple.org/page?a=1", "_blank", "noopener,noreferrer");
 		expect(messagesNotices()).toEqual([]);
 	});
 
@@ -68,7 +96,12 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 		await executerAction({ type: "url", valeur: "http://exemple.org" }, app, "N.md");
 		await executerAction({ type: "url", valeur: "mailto:moi@exemple.org" }, app, "N.md");
 		await executerAction({ type: "url", valeur: "  HTTPS://exemple.org  " }, app, "N.md");
-		expect(ouvrir).toHaveBeenCalledTimes(3);
+		expect(ouvrir.mock.calls).toEqual([
+			["http://exemple.org/", "_blank", "noopener,noreferrer"],
+			["mailto:moi@exemple.org", "_blank", "noopener,noreferrer"],
+			// Adresse normalisée : schéma en minuscules, espaces retirés, chemin « / » ajouté.
+			["https://exemple.org/", "_blank", "noopener,noreferrer"],
+		]);
 		expect(messagesNotices()).toEqual([]);
 	});
 
@@ -83,6 +116,9 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 			"file:///etc/passwd",
 			"vbscript:msgbox(1)",
 			"ftp://exemple.org/a",
+			"blob:https://exemple.org/uuid",
+			"ws://exemple.org/socket",
+			"wss://exemple.org/socket",
 			"app://local/secret",
 			"obsidian://open?vault=x",
 			"//exemple.org",
@@ -110,25 +146,163 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 		expect(messagesNotices()).toEqual([t("action.ouvertureEchec", { cible: "Plan" })]);
 	});
 
-	it("insert : insère le texte tel quel dans l'éditeur actif, au curseur", async () => {
-		const { app, replaceSelection } = creerEspions();
-		await executerAction({ type: "insert", valeur: "- [ ] tâche\n" }, app, "N.md");
+	it("insert : insère le contenu du modèle dans la note en édition, lu par chemin résolu depuis la note du bloc", async () => {
+		const { app, replaceSelection, getFirstLinkpathDest, cachedRead } = creerEspions({ modele: "- [ ] tâche\n" });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(getFirstLinkpathDest).toHaveBeenCalledExactlyOnceWith("Modele", "Notes/N.md");
+		expect(cachedRead).toHaveBeenCalledExactlyOnceWith({ path: "Modeles/Modele.md" });
 		expect(replaceSelection).toHaveBeenCalledExactlyOnceWith("- [ ] tâche\n");
 		expect(messagesNotices()).toEqual([]);
 	});
 
-	it("insert sans éditeur actif : notice, aucune exception", async () => {
-		const { app, replaceSelection } = creerEspions({ sansEditeur: true });
-		await executerAction({ type: "insert", valeur: "x" }, app, "N.md");
-		expect(replaceSelection).not.toHaveBeenCalled();
-		expect(messagesNotices()).toEqual([t("action.insertSansEditeur")]);
+	it("insert : ne traite aucune variable, le contenu est inséré tel quel (Templater = tâche 14)", async () => {
+		const { app, replaceSelection } = creerEspions({ modele: "Date : {{date}} <% tp.date.now() %>" });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(replaceSelection).toHaveBeenCalledExactlyOnceWith("Date : {{date}} <% tp.date.now() %>");
 	});
 
-	it("insert avec un activeEditor sans éditeur (vue sans texte) : notice", async () => {
-		const { app } = creerEspions();
-		(app.workspace as unknown as { activeEditor: unknown }).activeEditor = { file: null };
-		await executerAction({ type: "insert", valeur: "x" }, app, "N.md");
+	it("insert : accepte [[Modele]] et Modele#Titre (retire crochets, alias et ancre pour résoudre le fichier)", async () => {
+		for (const valeur of ["[[Modele]]", "[[Modele|alias]]", "Modele#Titre", "[[Modele#Titre]]"]) {
+			const { app, replaceSelection, getFirstLinkpathDest } = creerEspions({ modele: "x" });
+			await executerAction({ type: "insert", valeur }, app, "Notes/N.md");
+			expect(getFirstLinkpathDest, valeur).toHaveBeenCalledExactlyOnceWith("Modele", "Notes/N.md");
+			expect(replaceSelection, valeur).toHaveBeenCalledTimes(1);
+		}
+	});
+
+	it("insert : modèle introuvable → notice, rien n'est écrit ni lu", async () => {
+		const { app, replaceSelection, cachedRead } = creerEspions({ modele: null });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([t("action.modeleIntrouvable", { cible: "Modele" })]);
+		expect(cachedRead).not.toHaveBeenCalled();
+		expect(replaceSelection).not.toHaveBeenCalled();
+	});
+
+	it("insert : un modèle vide est inséré sans erreur (la note existe, son contenu est vide)", async () => {
+		const { app, replaceSelection } = creerEspions({ modele: "" });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(replaceSelection).toHaveBeenCalledExactlyOnceWith("");
+		expect(messagesNotices()).toEqual([]);
+	});
+
+	it("insert en mode lecture : notice précise, rien n'est écrit (l'éditeur est masqué)", async () => {
+		const { app, replaceSelection } = creerEspions({ modele: "x", mode: "preview" });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([t("action.insertModeLecture")]);
+		expect(replaceSelection).not.toHaveBeenCalled();
+	});
+
+	it("insert quand la note active n'est pas celle du bloc (transclusion, aperçu au survol) : notice, rien n'est écrit", async () => {
+		const { app, replaceSelection } = creerEspions({ modele: "x", cheminVue: "Autre/Hote.md" });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([t("action.insertAutreNote")]);
+		expect(replaceSelection).not.toHaveBeenCalled();
+	});
+
+	it("insert quand la vue active n'a pas de fichier : traité comme une autre note", async () => {
+		const { app, replaceSelection } = creerEspions({ modele: "x", cheminVue: null });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([t("action.insertAutreNote")]);
+		expect(replaceSelection).not.toHaveBeenCalled();
+	});
+
+	it("insert sans vue Markdown active : notice, aucune exception", async () => {
+		const { app, replaceSelection } = creerEspions({ modele: "x", sansVue: true });
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
 		expect(messagesNotices()).toEqual([t("action.insertSansEditeur")]);
+		expect(replaceSelection).not.toHaveBeenCalled();
+	});
+
+	it("insert : la vue active est demandée par type MarkdownView", async () => {
+		const { app } = creerEspions({ modele: "x" });
+		const espion = vi.spyOn(app.workspace, "getActiveViewOfType");
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(espion).toHaveBeenCalledExactlyOnceWith(MarkdownView);
+	});
+
+	it("insert : la vue est contrôlée après la lecture du modèle (la note active peut changer pendant l'attente)", async () => {
+		const { app, replaceSelection, cachedRead } = creerEspions({ modele: "x" });
+		cachedRead.mockImplementation(async () => {
+			// Pendant la lecture, l'utilisateur passe en lecture seule.
+			const lecture = creerVueMarkdown({ chemin: "Notes/N.md", mode: "preview", editeur: { replaceSelection } as unknown as Editor });
+			(app.workspace as unknown as { getActiveViewOfType: unknown }).getActiveViewOfType = (type: new () => unknown) =>
+				lecture instanceof type ? lecture : null;
+			return "x";
+		});
+		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+		expect(replaceSelection).not.toHaveBeenCalled();
+		expect(messagesNotices()).toEqual([t("action.insertModeLecture")]);
+	});
+
+	it("insert : cible vide ou avec « .. » refusée avant toute lecture", async () => {
+		const { app, getFirstLinkpathDest, replaceSelection } = creerEspions({ modele: "x" });
+		await executerAction({ type: "insert", valeur: "  " }, app, "Notes/N.md");
+		await executerAction({ type: "insert", valeur: "../secret" }, app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([t("action.cibleVide"), t("action.cibleInterdite", { cible: "../secret" })]);
+		expect(getFirstLinkpathDest).not.toHaveBeenCalled();
+		expect(replaceSelection).not.toHaveBeenCalled();
+	});
+
+	it("open : valeur vide → notice, aucune ouverture", async () => {
+		const { app, openLinkText } = creerEspions();
+		for (const valeur of ["", "   ", "[[]]", "[[ ]]"]) {
+			await executerAction({ type: "open", valeur }, app, "N.md");
+		}
+		expect(messagesNotices()).toEqual(Array<string>(4).fill(t("action.cibleVide")));
+		expect(openLinkText).not.toHaveBeenCalled();
+	});
+
+	it("open : refuse « .. » dans le chemin (notice), y compris avec antislash et ancre", async () => {
+		const { app, openLinkText } = creerEspions();
+		const refusees = ["../x", "a/../b", "..\\x", "[[../x]]", "dossier/..", "x/../../y#Titre"];
+		for (const valeur of refusees) {
+			viderNotices();
+			await executerAction({ type: "open", valeur }, app, "N.md");
+			expect(messagesNotices(), valeur).toEqual([t("action.cibleInterdite", { cible: valeur })]);
+		}
+		expect(openLinkText).not.toHaveBeenCalled();
+	});
+
+	it("open : accepte un nom contenant des points (« v1..2 », « Note... ») : seul le segment « .. » est refusé", async () => {
+		const { app, openLinkText } = creerEspions();
+		await executerAction({ type: "open", valeur: "v1..2" }, app, "N.md");
+		await executerAction({ type: "open", valeur: "Note..." }, app, "N.md");
+		expect(openLinkText).toHaveBeenCalledTimes(2);
+		expect(messagesNotices()).toEqual([]);
+	});
+
+	it("open : retire les crochets d'un wikilink et garde l'ancre (Note#Titre)", async () => {
+		const { app, openLinkText } = creerEspions();
+		await executerAction({ type: "open", valeur: "[[Note]]" }, app, "Notes/N.md");
+		await executerAction({ type: "open", valeur: "Note#Titre" }, app, "Notes/N.md");
+		await executerAction({ type: "open", valeur: "[[Note#Titre|alias]]" }, app, "Notes/N.md");
+		expect(openLinkText.mock.calls).toEqual([
+			["Note", "Notes/N.md"],
+			["Note#Titre", "Notes/N.md"],
+			["Note#Titre", "Notes/N.md"],
+		]);
+		expect(messagesNotices()).toEqual([]);
+	});
+
+	it("les valeurs du YAML reprises dans les notices sont tronquées (~80 caractères)", async () => {
+		const { app } = creerEspions({ commandeExiste: false, modele: null });
+		const longue = "x".repeat(500);
+		await executerAction({ type: "url", valeur: `javascript:${longue}` }, app, "N.md");
+		await executerAction({ type: "command", valeur: longue }, app, "N.md");
+		await executerAction({ type: "insert", valeur: longue }, app, "N.md");
+		await executerAction({ type: "teleporter" as ActionBouton["type"], valeur: "v" }, app, "N.md");
+		await executerAction({ type: longue as ActionBouton["type"], valeur: "v" }, app, "N.md");
+		const messages = messagesNotices();
+		expect(messages).toHaveLength(5);
+		for (const message of messages) {
+			expect(message.length, message).toBeLessThan(170);
+			expect(message).not.toContain("x".repeat(100));
+		}
+		expect(messages[1]).toContain("…");
+		// Une valeur courte n'est pas modifiée.
+		viderNotices();
+		await executerAction({ type: "command", valeur: "plugin:court" }, app, "N.md");
+		expect(messagesNotices()).toEqual([t("action.commandeIntrouvable", { id: "plugin:court" })]);
 	});
 
 	it("action inconnue : notice d'échec", async () => {
@@ -143,11 +317,11 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 	});
 
 	it("ne lève jamais, même quand l'API lève : notice d'échec inattendu", async () => {
-		const { app, replaceSelection } = creerEspions();
+		const { app, replaceSelection } = creerEspions({ modele: "x" });
 		replaceSelection.mockImplementation(() => {
 			throw new Error("éditeur cassé");
 		});
-		await expect(executerAction({ type: "insert", valeur: "x" }, app, "N.md")).resolves.toBeUndefined();
+		await expect(executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md")).resolves.toBeUndefined();
 		expect(messagesNotices()).toEqual([t("action.echec", { type: "insert" })]);
 
 		viderNotices();
@@ -164,7 +338,7 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 describe("executerActions — enchaînement", () => {
 	it("exécute les actions dans l'ordre, l'une après l'autre", async () => {
 		const journal: string[] = [];
-		const { app, executeCommandById, openLinkText, replaceSelection } = creerEspions();
+		const { app, executeCommandById, openLinkText, replaceSelection } = creerEspions({ modele: "texte" });
 		executeCommandById.mockImplementation((id) => {
 			journal.push(`command:${id}`);
 			return true;
@@ -182,28 +356,28 @@ describe("executerActions — enchaînement", () => {
 			[
 				{ type: "command", valeur: "a:un" },
 				{ type: "open", valeur: "Note" },
-				{ type: "insert", valeur: "texte" },
+				{ type: "insert", valeur: "Modele" },
 				{ type: "command", valeur: "a:deux" },
 			],
 			app,
-			"N.md",
+			"Notes/N.md",
 		);
 		expect(journal).toEqual(["command:a:un", "open:début:Note", "open:fin:Note", "insert:texte", "command:a:deux"]);
 	});
 
 	it("continue après une action en échec et signale chaque échec", async () => {
-		const { app, executeCommandById, replaceSelection } = creerEspions({ sansEditeur: true });
+		const { app, executeCommandById, replaceSelection } = creerEspions({ modele: "x", sansVue: true });
 		executeCommandById.mockImplementation((id) => id !== "a:absente");
 		await executerActions(
 			[
 				{ type: "command", valeur: "a:absente" },
-				{ type: "insert", valeur: "x" },
+				{ type: "insert", valeur: "Modele" },
 				{ type: "command", valeur: "a:ok" },
 				{ type: "url", valeur: "javascript:alert(1)" },
 				{ type: "url", valeur: "https://exemple.org" },
 			],
 			app,
-			"N.md",
+			"Notes/N.md",
 		);
 		expect(messagesNotices()).toEqual([
 			t("action.commandeIntrouvable", { id: "a:absente" }),

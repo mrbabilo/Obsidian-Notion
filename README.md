@@ -12,6 +12,11 @@ Plugin Obsidian « façon Notion » : édition fluide (menu slash riche, poigné
 
 <!-- ce que ça fait, comment s'en servir : à compléter -->
 
+## Sécurité
+
+- Un bloc `button` peut lancer une **commande Obsidian** (y compris celle d'un autre plugin) : à n'activer que sur des notes de confiance. Le plugin n'agit que sur **clic explicite** sur le bouton, jamais à l'ouverture ni au rendu d'une note. Risque connu et accepté : l'action `command` s'appuie sur `executeCommandById`, une API non officielle d'Obsidian.
+- Le contenu YAML des blocs n'est jamais interprété comme du HTML. Les liens ouverts par un bouton se limitent à `http`, `https` et `mailto`.
+
 ## Licences des codes repris
 
 - AFFiNE (front) : MIT — attribution dans ce README.

@@ -11,6 +11,11 @@ import type { App } from "obsidian";
  *   - chaque accès est défensif (API absente, forme inattendue, exception) : on ne lève
  *     jamais, on renvoie `false` et l'appelant montre une `Notice` — jamais d'échec silencieux ;
  *   - le même motif (cast isolé + accès défensif) sert à la détection de Templater (tâche 14).
+ *
+ * Risque connu et accepté : un bloc `button` dans une note reçue (partagée, importée, collée)
+ * peut déclencher n'importe quelle commande Obsidian, y compris des commandes sensibles d'autres
+ * plugins. Le plugin n'exécute **que sur clic explicite** de l'utilisateur, jamais au rendu ni
+ * à l'ouverture de la note, et n'a pas de liste blanche de commandes. Voir le README (section Sécurité).
  */
 
 /** Forme minimale supposée de `app.commands`, volontairement tout-optionnel : on la vérifie à l'exécution. */

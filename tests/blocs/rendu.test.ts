@@ -158,6 +158,10 @@ describe("creerElementBloc — card", () => {
 		expect(img?.getAttribute("src")).toBe("https://exemple.org/a.png");
 		// Attribut, pas propriété : jsdom ne reflète pas `referrerPolicy`, les navigateurs lisent l'attribut.
 		expect(img?.getAttribute("referrerpolicy")).toBe("no-referrer");
+		// La politique doit être posée avant `src` : le chargement démarre dès que `src` est défini.
+		const attributs = img?.getAttributeNames() ?? [];
+		expect(attributs.indexOf("referrerpolicy")).toBeGreaterThanOrEqual(0);
+		expect(attributs.indexOf("referrerpolicy")).toBeLessThan(attributs.indexOf("src"));
 		// Une image locale ne quitte pas la machine : pas de réglage superflu.
 		const locale = creerElementBloc("card", { type: "card", titre: "T", image: "a.png" }, creerContexte({ fichiers: ["a.png"] }));
 		expect(locale.querySelector("img")?.getAttribute("referrerpolicy")).toBeNull();
