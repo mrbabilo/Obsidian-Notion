@@ -1,0 +1,194 @@
+/**
+ * Mock du module `obsidian` pour vitest (alias déclaré dans `vitest.config.ts`).
+ *
+ * Le vrai module ne se charge que dans Obsidian. Ce mock reproduit son contrat
+ * (`node_modules/obsidian/obsidian.d.ts`) pour la seule partie que des tests
+ * exercent : l'étendre quand un nouveau test en a besoin, en gardant les
+ * signatures réelles. Les types restent ceux du vrai module — `tsc` ne voit
+ * jamais ce fichier à sa place — donc une divergence n'apparaîtrait qu'à
+ * l'exécution des tests.
+ */
+import type { Extension } from "@codemirror/state";
+import type {
+	App,
+	Plugin as PluginReel,
+	PluginManifest,
+	PluginSettingTab as PluginSettingTabReel,
+} from "obsidian";
+
+export class Component {
+	onload(): void {}
+	onunload(): void {}
+}
+
+/** Ce que le mock a retenu des enregistrements demandés par un plugin. */
+export interface EnregistrementsPlugin {
+	/** Extensions CodeMirror passées à `registerEditorExtension`. */
+	extensions: Extension[];
+	/** Onglets passés à `addSettingTab`. */
+	onglets: PluginSettingTabReel[];
+}
+
+/** À lire avec {@link enregistrements}. */
+const enregistrements = new WeakMap<object, EnregistrementsPlugin>();
+
+/** Rend visibles les enregistrements reçus par un plugin chargé avec ce mock. */
+export function enregistrementsDe(plugin: object): EnregistrementsPlugin {
+	const trouves = enregistrements.get(plugin);
+	if (!trouves) throw new Error("Ce plugin n'a pas été créé par le mock d'`obsidian`.");
+	return trouves;
+}
+
+export class Plugin extends Component {
+	app: App;
+	manifest: PluginManifest;
+
+	/** Contenu simulé du `data.json` du plugin : du JSON, comme sur disque. */
+	private data: string | null = null;
+
+	constructor(app: App, manifest: PluginManifest) {
+		super();
+		this.app = app;
+		this.manifest = manifest;
+		enregistrements.set(this, { extensions: [], onglets: [] });
+	}
+
+	addSettingTab(onglet: PluginSettingTabReel): void {
+		enregistrementsDe(this).onglets.push(onglet);
+	}
+
+	registerEditorExtension(extension: Extension): void {
+		enregistrementsDe(this).extensions.push(extension);
+	}
+
+	async loadData(): Promise<unknown> {
+		return this.data === null ? null : JSON.parse(this.data);
+	}
+
+	async saveData(data: unknown): Promise<void> {
+		this.data = JSON.stringify(data);
+	}
+}
+
+export abstract class PluginSettingTab {
+	app: App;
+	plugin: PluginReel;
+	private conteneur?: HTMLElement;
+
+	constructor(app: App, plugin: PluginReel) {
+		this.app = app;
+		this.plugin = plugin;
+	}
+
+	/** Chez Obsidian, l'hôte fournit ce conteneur avant d'appeler `display()`. */
+	get containerEl(): HTMLElement {
+		if (!this.conteneur) {
+			const div = document.createElement("div");
+			// `empty()` est une extension d'Obsidian au prototype des éléments.
+			Object.assign(div, { empty: () => div.replaceChildren() });
+			this.conteneur = div;
+		}
+		return this.conteneur;
+	}
+
+	set containerEl(conteneur: HTMLElement) {
+		this.conteneur = conteneur;
+	}
+}
+
+/** Application minimale, à enrichir quand du code testé lit `app`. */
+export function creerApp(): App {
+	return {} as App;
+}
+
+/** Commande enregistrée par `Setting.addText` / `addToggle`, relue par les tests. */
+export interface ControleReglage {
+	valeur: string | boolean;
+	/** Simule une saisie ou un clic de l'utilisateur. */
+	declencher(valeur: string | boolean): Promise<void>;
+}
+
+/** Contrôles créés par `Setting`, dans l'ordre d'affichage, par conteneur. */
+export const controlesReglages = new WeakMap<HTMLElement, ControleReglage[]>();
+
+/** Réplique minimale de `Setting` : API chaînée, sans rendu. */
+export class Setting {
+	private readonly conteneur: HTMLElement;
+	nom = "";
+	description = "";
+	titre = false;
+
+	constructor(conteneur: HTMLElement) {
+		this.conteneur = conteneur;
+	}
+
+	setName(nom: string): this {
+		this.nom = nom;
+		return this;
+	}
+
+	setDesc(description: string): this {
+		this.description = description;
+		return this;
+	}
+
+	setHeading(): this {
+		this.titre = true;
+		return this;
+	}
+
+	private ajouter(valeur: string | boolean, surChangement: { rappel?: (v: never) => unknown }): void {
+		const liste = controlesReglages.get(this.conteneur) ?? [];
+		const controle: ControleReglage = {
+			valeur,
+			declencher: async (nouvelle) => {
+				controle.valeur = nouvelle;
+				await (surChangement.rappel as ((v: string | boolean) => unknown) | undefined)?.(nouvelle);
+			},
+		};
+		liste.push(controle);
+		controlesReglages.set(this.conteneur, liste);
+	}
+
+	addText(construire: (texte: TexteMock) => unknown): this {
+		const rappels: { rappel?: (v: never) => unknown } = {};
+		const texte: TexteMock = {
+			setValue: (valeur) => {
+				this.ajouter(valeur, rappels);
+				return texte;
+			},
+			onChange: (rappel) => {
+				rappels.rappel = rappel as (v: never) => unknown;
+				return texte;
+			},
+		};
+		construire(texte);
+		return this;
+	}
+
+	addToggle(construire: (interrupteur: InterrupteurMock) => unknown): this {
+		const rappels: { rappel?: (v: never) => unknown } = {};
+		const interrupteur: InterrupteurMock = {
+			setValue: (valeur) => {
+				this.ajouter(valeur, rappels);
+				return interrupteur;
+			},
+			onChange: (rappel) => {
+				rappels.rappel = rappel as (v: never) => unknown;
+				return interrupteur;
+			},
+		};
+		construire(interrupteur);
+		return this;
+	}
+}
+
+export interface TexteMock {
+	setValue(valeur: string): TexteMock;
+	onChange(rappel: (valeur: string) => unknown): TexteMock;
+}
+
+export interface InterrupteurMock {
+	setValue(valeur: boolean): InterrupteurMock;
+	onChange(rappel: (valeur: boolean) => unknown): InterrupteurMock;
+}
