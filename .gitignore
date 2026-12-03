@@ -1,0 +1,11 @@
+.DS_Store
+.remember/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+*.log
+.env
