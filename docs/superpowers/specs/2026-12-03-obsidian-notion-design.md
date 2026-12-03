@@ -8,7 +8,7 @@ Obsidian est puissant mais inconfortable : l'édition et le menu slash y sont ju
 
 ## Objectifs
 
-- **v1 — expérience d'édition** : menu slash riche sur CodeMirror 6 (blocs natifs + blocs stylés : **bouton programmable**, carte, étiquette, progression, évaluation), poignées « + » et « … » (actions + drag), toolbar de sélection, frontmatter masqué visuellement, fluidité de référence Notion (timings AFFiNE, le caret survit aux overlays).
+- **v1 — expérience d'édition** : menu slash riche sur CodeMirror 6 (blocs natifs + blocs stylés : **bouton programmable**, carte, étiquette, progression, évaluation, table des matières), poignées « + » et « … » (actions + drag), toolbar de sélection, frontmatter masqué visuellement, fluidité de référence Notion (timings AFFiNE, le caret survit aux overlays), **modèles automatiques par dossier** et **panneau de styles globaux** (couleur/gras des titres, couleur de bloc par défaut).
 - **v2 — import Notion complet** via l'API officielle : pages → notes Markdown, bases → fichiers `.base` + notes à propriétés, médias → dossier pièces jointes, équations conservées, boutons → blocs-bouton « à reconfigurer », file d'attente au rythme de l'API (~3 req/s), progression et annulation.
 - **v3 — publication WordPress** : REST + mots de passe d'application, Markdown → blocs Gutenberg natifs, upload d'images, vidéos par oEmbed, galeries/carrousels, formules maths rendues côté site (KaTeX/MathJax à installer — recommandation fournie par le plugin), brouillon puis mise à jour d'un article publié.
 - **Bases de données** : construire sur Bases cœur (jamais réinventer) ; tableaux croisés : évaluer le plugin `basecraft` (pivots pour Bases) — intégrer ou recommander.
@@ -66,6 +66,8 @@ Obsidian est puissant mais inconfortable : l'édition et le menu slash y sont ju
 - **Interface en français d'abord**, chaînes centralisées dans un fichier unique (prêt pour i18n ultérieur).
 - **Phasage des décisions** (relecture critique) : la chaîne de secours banner → cover → image s'applique à l'`image` des **cartes dès la v1** ; les bannières de note restent l'affaire de Pixel Banner (non dupliquées) ; la recherche floue de la v1 est un **score léger** (position et nature du match) sur le filtrage par mots-clés, sans bibliothèque floue dédiée.
 - **Les « pertes » Notion deviennent des blocs du plugin** (validé par l'auteur) : **table des matières** = bloc ```toc (v1) ; **couleur de bloc** = marqueur `%%couleur: x%%` en fin de bloc → classe CSS, masqué nativement en lecture (v1) ; **colonnes** = callout `[!colonnes]` en grille CSS avec largeurs dans la signature (v1.x, après le drag) ; **blocs synchronisés** = renvoi natif `![[note#^id]]` (rien à construire, sync préservée) ; **onglets** (`Tab`) = callout `[!onglets]` en réserve.
+- **Modèles automatiques** : réglage « dossier → modèle » appliqué à la création de tout fichier `.md` vide, placeholders `{{titre}}`/`{{date}}`/`{{heure}}` ; **si Templater est installé avec son déclencheur actif, le plugin le détecte, avertit et se désactive** (jamais de double application).
+- **Styles globaux** : panneau de réglages définissant couleur et gras par niveau de titre et couleur de bloc par défaut, injectés en **variables CSS** sur `body` (consommées par le CSS du plugin, valeurs par défaut héritées) ; **les marqueurs `%%couleur%%` locaux priment sur les styles globaux** (le spécifique bat le général).
 
 ## Choix tranchés par le concepteur (à relire par l'auteur)
 

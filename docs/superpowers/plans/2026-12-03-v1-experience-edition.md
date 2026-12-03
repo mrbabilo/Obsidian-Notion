@@ -235,7 +235,35 @@
 - [ ] **Step 4 : run + build + vérification manuelle scriptée** — les 19 couleurs rendues en clair et sombre ; menu « … » → Couleur → la ligne change de classe.
 - [ ] **Step 5 : commit** — `feat: couleurs de bloc par marqueur (19 couleurs Notion)`
 
-### Tâche 14 : propriétés repliables, fluidité, conflits, release v0.1.0
+### Tâche 14 : application automatique de modèles par dossier
+
+**Fichiers :** créer `src/modeles/auto.ts`, `tests/modeles/auto.test.ts` ; modifier `src/settings.ts` (réglages `modelesAutoActives`, `modelesAuto: {dossier, modele}[]`), `src/main.ts`, `src/i18n.ts`
+
+**Interfaces :**
+- Produit : `remplirModele(modele: string, contexte: {titre: string, date: string, heure: string}): string` **pure** (remplace `{{titre}}`, `{{date}}`, `{{heure}}`, laisse le reste intact) ; `reglePour(chemin: string, regles: {dossier: string, modele: string}[]): {modele: string} | null` **pure** (la règle **au dossier le plus profond** gagne ; fichier à la racine → règle `""` possible) ; hook `vault.on("create")` : fichier `.md` **vide** dans un dossier réglé → remplissage (jamais un fichier non vide — même garde-fou que Templater) ; **détection Templater** : au chargement, si `app.plugins.plugins["templater-obsidian"]` est actif avec un déclencheur sur un dossier réglé → `Notice` d'avertissement et désactivation du réglage (coexistence, décision design).
+
+- [ ] **Step 1 : tests purs** — `remplirModele` remplace les trois placeholders et conserve le YAML ; `reglePour` : règle la plus spécifique gagne (`02 Notes` bat `02`), aucune règle → `null`, fichier à la racine avec règle `""` → appliquée.
+- [ ] **Step 2 : run** — FAIL.
+- [ ] **Step 3 : implémenter** les deux fonctions pures + le hook de création (avec garde fichier vide) + la détection Templater.
+- [ ] **Step 4 : run + build** — PASS.
+- [ ] **Step 5 : vérification manuelle scriptée** — nouvelle note dans `01 Inbox` → modèle appliqué (avec Templater désactivé) ; Templater activé → Notice d'avertissement, pas de double application.
+- [ ] **Step 6 : commit** — `feat: modèles automatiques par dossier avec coexistence Templater`
+
+### Tâche 15 : styles globaux des titres et blocs
+
+**Fichiers :** créer `src/styles/variables.ts`, `tests/styles/variables.test.ts` ; modifier `src/settings.ts` (section Styles), `src/styles/panneau.ts` (onglet réglages), `styles.css`, `src/main.ts`
+
+**Interfaces :**
+- Produit : `StylesGlobaux = {h1: {couleur?, gras?}, h2: {...}, h3: {...}, bloc: {couleur?}}` (couleurs parmi les 19 de `CLASSES_COULEURS`, défauts vides = héritage) ; `versVariablesCss(styles: StylesGlobaux): Record<string, string>` **pure** — produit `{"--nf-h1-couleur": "#…", "--nf-h1-gras": "800", "--nf-bloc-couleur": "…"}` en omettant les champs vides ; application : `body` reçoit chaque variable au chargement et à chaque changement ; `styles.css` consomme (`h1 { color: var(--nf-h1-couleur, inherit); font-weight: var(--nf-h1-gras, inherit); }` etc.) ; **les marqueurs `%%couleur%%` locaux priment** (spécificité : la classe de ligne s'applique après la variable).
+
+- [ ] **Step 1 : tests purs** — `versVariablesCss` produit les variables pour les champs définis ; champs vides → variable absente (héritage) ; les 19 couleurs acceptées, couleur inconnue → ignorée avec avertissement.
+- [ ] **Step 2 : run** — FAIL.
+- [ ] **Step 3 : implémenter** `versVariablesCss` + panneau réglages (couleurs par liste des 19, case gras par niveau) + application sur `body`.
+- [ ] **Step 4 : run + build** — PASS.
+- [ ] **Step 5 : vérification manuelle scriptée** — changer la couleur de h1 → appliqué immédiatement ; un bloc avec `%%couleur%%` garde SA couleur locale ; bas clair et sombre.
+- [ ] **Step 6 : commit** — `feat: styles globaux des titres et blocs (variables CSS, marqueurs locaux priment)`
+
+### Tâche 16 : propriétés repliables, fluidité, conflits, release v0.1.0
 
 **Fichiers :** modifier `src/settings.ts`, `styles.css`, `src/main.ts`, `README.md`, `manifest.json` (`version: "0.1.0"`)
 
