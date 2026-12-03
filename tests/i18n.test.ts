@@ -36,6 +36,17 @@ describe("t()", () => {
 		expect(t("toString")).toBe("toString");
 	});
 
+	it("remplace les marques {nom} par les valeurs fournies", () => {
+		const texte = t("bloc.erreur.champManquant", { champ: "label", type: "button" });
+		expect(texte).toContain("« label »");
+		expect(texte).toContain("« button »");
+		expect(texte).not.toContain("{");
+	});
+
+	it("laisse intacte une marque sans valeur", () => {
+		expect(t("bloc.erreur.champManquant", { champ: "label" })).toContain("{type}");
+	});
+
 	// Les clés composées dynamiquement échappent à ce contrôle.
 	it("connaît toutes les clés appelées dans src/", () => {
 		const appelees = clesAppelees(join(import.meta.dirname, "../src"));

@@ -15,10 +15,30 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"reglages.toolbarSelection.desc": "Affiche une barre de mise en forme au-dessus du texte sélectionné.",
 	"reglages.panneauProprietesReplie.nom": "Propriétés repliées",
 	"reglages.panneauProprietesReplie.desc": "Replie le panneau des propriétés à l'ouverture d'une note.",
+	"bloc.erreur.typeInconnu": "Type de bloc inconnu : « {type} ».",
+	"bloc.erreur.yamlInvalide": "Le contenu du bloc « {type} » n'est pas un YAML valide.",
+	"bloc.erreur.vide": "Le bloc « {type} » est vide : il attend des champs « clé: valeur ».",
+	"bloc.erreur.racine": "Le bloc « {type} » doit contenir des champs « clé: valeur » (pas un texte seul ni une liste).",
+	"bloc.erreur.champManquant": "Le champ « {champ} » est obligatoire dans un bloc « {type} ».",
+	"bloc.erreur.champTexte": "Le champ « {champ} » d'un bloc « {type} » doit être un texte non vide.",
+	"bloc.erreur.champEntier": "Le champ « {champ} » d'un bloc « {type} » doit être un nombre entier supérieur à 0.",
+	"bloc.erreur.actionsListe": "Le champ « actions » d'un bloc « {type} » doit être une liste d'actions.",
+	"bloc.erreur.actionsVides": "Un bloc « {type} » doit avoir au moins une action.",
+	"bloc.erreur.actionForme": "Action n° {n} : une action doit contenir « type » et « valeur ».",
+	"bloc.erreur.actionType": "Action n° {n} : le type « {valeur} » est inconnu (attendu : {attendus}).",
+	"bloc.erreur.actionValeur": "Action n° {n} : le champ « valeur » est obligatoire et doit être un texte non vide.",
 };
 
-/** Texte français de la clé ; la clé elle-même si elle n'existe pas. */
-export function t(cle: string): string {
+/**
+ * Texte français de la clé ; la clé elle-même si elle n'existe pas.
+ * Les marques `{nom}` du texte sont remplacées par `valeurs.nom` (laissées telles quelles
+ * si la valeur manque).
+ */
+export function t(cle: string, valeurs?: Readonly<Record<string, string | number>>): string {
 	// `Object.hasOwn` : une clé comme « constructor » ne doit pas lire le prototype.
-	return Object.hasOwn(CHAINES, cle) ? (CHAINES[cle] ?? cle) : cle;
+	const chaine = Object.hasOwn(CHAINES, cle) ? (CHAINES[cle] ?? cle) : cle;
+	if (valeurs === undefined) return chaine;
+	return chaine.replace(/\{(\w+)\}/g, (marque, nom: string) =>
+		Object.hasOwn(valeurs, nom) ? String(valeurs[nom]) : marque,
+	);
 }
