@@ -97,6 +97,26 @@ describe("nombreDepuisValeur", () => {
 		expect(nombreDepuisValeur(" 4.5 ")).toBe(4.5);
 	});
 
+	it("refuse les écritures hexadécimale, binaire, octale et exponentielle (« 0x10 », « 0b11 », « 0o7 », « 1e3 »)", () => {
+		for (const valeur of ["0x10", "0b11", "0o7", "1e3", "1E3", "2e-1", "0X1F", "1_000", "1,5", ".", "+", "-", "--3", "3.4.5"]) {
+			expect(nombreDepuisValeur(valeur), valeur).toBeNull();
+			expect(nombreDepuisValeur(valeur, { pourcentage: true }), `${valeur}%`).toBeNull();
+		}
+	});
+
+	it("accepte les décimaux simples avec signe (« +3 », « -2.5 », « .5 », « 3. », « 007 »)", () => {
+		expect(nombreDepuisValeur("+3")).toBe(3);
+		expect(nombreDepuisValeur("-2.5")).toBe(-2.5);
+		expect(nombreDepuisValeur(".5")).toBe(0.5);
+		expect(nombreDepuisValeur("3.")).toBe(3);
+		expect(nombreDepuisValeur("007")).toBe(7);
+		expect(nombreDepuisValeur("40 %", { pourcentage: true })).toBe(40);
+	});
+
+	it("un vrai nombre YAML reste accepté même s'il s'écrit en exponentielle (déjà converti par le YAML)", () => {
+		expect(nombreDepuisValeur(1000)).toBe(1000);
+	});
+
 	it("refuse NaN, Infinity, booléen, liste, objet, null, texte non numérique et vide", () => {
 		for (const valeur of [NaN, Infinity, -Infinity, true, false, [3], { a: 3 }, null, undefined, "abc", "", "   ", "3 étoiles", "Infinity"]) {
 			expect(nombreDepuisValeur(valeur), String(valeur)).toBeNull();
@@ -125,10 +145,12 @@ interface OptionsCoffre {
 	ecritureRejette?: Error;
 	/** Frontmatter que « possède » le fichier pour `processFrontMatter` ; `null` = pas de frontmatter. */
 	frontmatterFichier?: Record<string, unknown> | null;
+	/** Extension du fichier (défaut : `md`). */
+	extension?: string;
 }
 
 function creerCoffre(options: OptionsCoffre = {}) {
-	const fichier = { path: "Notes/N.md", extension: "md" } as TFile;
+	const fichier = { path: "Notes/N.md", extension: options.extension ?? "md" } as TFile;
 	const etat = { frontmatter: options.frontmatterFichier === undefined ? null : options.frontmatterFichier };
 	const cachedRead = vi.fn(async (_f: TFile) => {
 		if (options.lectureEchoue) throw new Error("disque");
@@ -151,6 +173,16 @@ function creerCoffre(options: OptionsCoffre = {}) {
 }
 
 describe("lireProprieteNombre", () => {
+	it("un fichier qui n'est pas une note Markdown n'est ni lu ni analysé : null, silencieux, cache et disque intacts", async () => {
+		for (const extension of ["canvas", "json", "base", ""]) {
+			const { app, fichier, cachedRead, getFileCache } = creerCoffre({ extension, cache: { note: 3 }, texte: "---\nnote: 3\n---\n" });
+			await expect(lireProprieteNombre(app, fichier, "note"), extension).resolves.toBeNull();
+			expect(cachedRead, extension).not.toHaveBeenCalled();
+			expect(getFileCache, extension).not.toHaveBeenCalled();
+			expect(messagesNotices(), extension).toEqual([]);
+		}
+	});
+
 	it("lit le cache d'Obsidian sans relire la note", async () => {
 		const { app, fichier, cachedRead } = creerCoffre({ cache: { avancement: 40 } });
 		expect(await lireProprieteNombre(app, fichier, "avancement")).toBe(40);
@@ -226,6 +258,24 @@ describe("lireProprieteNombre", () => {
 });
 
 describe("ecrireProprieteNombre", () => {
+	it("contrat : seul le filtre « fini » est appliqué ici ; la borne [0, max] et l'entier sont à l'appelant", async () => {
+		const { app, fichier, etat } = creerCoffre({ frontmatterFichier: {} });
+		for (const valeur of [7.5, 99, -3, 1e21]) {
+			await expect(ecrireProprieteNombre(app, fichier, "note", valeur), String(valeur)).resolves.toBe(true);
+			expect(etat.frontmatter).toEqual({ note: valeur });
+		}
+	});
+
+	it("un fichier qui n'est pas une note Markdown n'est jamais écrit (canvas, JSON) : false, notice, processFrontMatter jamais appelé", async () => {
+		for (const extension of ["canvas", "json", "base", "png", "", "MD"]) {
+			viderNotices();
+			const { app, fichier, processFrontMatter } = creerCoffre({ extension, frontmatterFichier: {} });
+			await expect(ecrireProprieteNombre(app, fichier, "note", 3), extension).resolves.toBe(false);
+			expect(processFrontMatter, extension).not.toHaveBeenCalled();
+			expect(messagesNotices(), extension).toEqual([t("donnees.noteNonMarkdown", { note: "Notes/N.md" })]);
+		}
+	});
+
 	it("écrit par processFrontMatter (API officielle) et renvoie true", async () => {
 		const { app, fichier, processFrontMatter, etat } = creerCoffre({ frontmatterFichier: { note: 1 } });
 		await expect(ecrireProprieteNombre(app, fichier, "note", 4)).resolves.toBe(true);

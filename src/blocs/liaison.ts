@@ -1,7 +1,14 @@
 import { Notice, type Component, type TFile } from "obsidian";
 import { t } from "../i18n";
 import { majEvaluation, majProgression } from "./affichage-donnees";
-import { ecrireProprieteNombre, lireNombreEnCache, lireProprieteNombre } from "./donnees";
+import {
+	avertirUneFois,
+	ecrireProprieteNombre,
+	effacerAvertissement,
+	estNoteMarkdown,
+	lireNombreEnCache,
+	lireProprieteNombre,
+} from "./donnees";
 import type { BlocConfig, ContexteRendu, TypeBloc } from "./types";
 
 /*
@@ -54,15 +61,30 @@ export function brancherDonnees(
 	}
 }
 
-/** Fichier de la note du bloc, ou `null` avec une notice (note renommée ou supprimée). */
+/**
+ * Fichier de la note du bloc, ou `null` (bloc laissé en lecture seule : ni écouteur, ni écriture)
+ * si la note est introuvable (renommée, supprimée, chemin vide) ou n'est pas une note Markdown
+ * (carte de canvas : `processFrontMatter` y corromprait du JSON). Une notice par panne et par
+ * chemin, pas une par bloc ni par rendu.
+ */
 function fichierDuBloc(ctx: ContexteRendu): TFile | null {
+	const chemin = ctx.sourcePath;
 	let fichier: TFile | null = null;
 	try {
-		fichier = ctx.app.vault.getFileByPath(ctx.sourcePath);
+		fichier = ctx.app.vault.getFileByPath(chemin);
 	} catch {
 		fichier = null;
 	}
-	if (fichier === null) new Notice(t("donnees.fichierIntrouvable", { note: ctx.sourcePath }));
+	if (fichier === null) {
+		avertirUneFois(`introuvable:${chemin}`, t("donnees.fichierIntrouvable", { note: chemin }));
+		return null;
+	}
+	effacerAvertissement(`introuvable:${chemin}`);
+	if (!estNoteMarkdown(fichier)) {
+		avertirUneFois(`non-md:${chemin}`, t("donnees.noteNonMarkdown", { note: chemin }));
+		return null;
+	}
+	effacerAvertissement(`non-md:${chemin}`);
 	return fichier;
 }
 
@@ -72,8 +94,12 @@ interface Liaison {
 	rafraichir: () => Promise<void>;
 	/** Vrai tant que le bloc n'est pas déchargé. */
 	vivant: () => boolean;
-	/** `enEcriture` : une écriture est en cours, le rafraîchissement n'écrase pas l'affichage optimiste. */
-	etat: { enEcriture: boolean };
+	/**
+	 * `enEcriture` : une écriture est en cours, le rafraîchissement n'écrase pas l'affichage optimiste.
+	 * `aRelire` : un `changed` (éventuellement externe) est arrivé pendant l'écriture ; à relire dès
+	 * qu'elle se termine.
+	 */
+	etat: { enEcriture: boolean; aRelire: boolean };
 }
 
 /**
@@ -92,7 +118,7 @@ function brancher(
 	if (fichier === null) return null;
 
 	let vivant = true;
-	const etat = { enEcriture: false };
+	const etat = { enEcriture: false, aRelire: false };
 	let generation = 0;
 	cycle.register(() => {
 		vivant = false;
@@ -102,14 +128,21 @@ function brancher(
 		// Une lecture plus récente l'emporte sur une plus ancienne qui se termine après elle.
 		const numero = ++generation;
 		const valeur = await lireProprieteNombre(ctx.app, fichier, propriete, { pourcentage });
-		if (!vivant || numero !== generation || etat.enEcriture) return;
+		if (!vivant || numero !== generation) return;
+		// Pendant une écriture, l'affichage optimiste n'est pas écrasé.
+		if (etat.enEcriture) return;
 		afficher(valeur);
 	};
 
 	// L'identité du fichier survit à un renommage ; le chemin, lui, est relu au besoin.
 	cycle.registerEvent(
 		ctx.app.metadataCache.on("changed", (modifie: TFile) => {
-			if (modifie === fichier || modifie.path === fichier.path) void rafraichir().catch(() => {});
+			if (modifie !== fichier && modifie.path !== fichier.path) return;
+			// Un `changed` pendant une écriture (modification externe, ou écho de la nôtre) n'est pas
+			// affiché maintenant : on le relira à la fin de l'écriture. Le premier rafraîchissement
+			// (lancé au rendu) n'est pas un `changed` : il ne déclenche pas de relecture.
+			if (etat.enEcriture) etat.aRelire = true;
+			void rafraichir().catch(() => {});
 		}),
 	);
 	void rafraichir().catch(() => {});
@@ -133,7 +166,7 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 	};
 	const liaison = brancher(el, ctx, cycle, propriete, false, afficher);
 	if (liaison === null) return;
-	const { fichier, vivant, etat } = liaison;
+	const { fichier, vivant, etat, rafraichir } = liaison;
 
 	// Valeur déjà visible (cache d'Obsidian) : un clic avant la fin de la première relecture s'appuie dessus.
 	const dansLeCache = lireNombreEnCache(ctx.app, fichier, propriete);
@@ -226,6 +259,14 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 		} finally {
 			etat.enEcriture = false;
 			el.removeAttribute("aria-busy");
+			// Seulement si un `changed` est arrivé pendant l'écriture : relire systématiquement ferait
+			// lire un cache pas encore ré-indexé (l'écho de notre écriture arrive après la résolution de
+			// `processFrontMatter`) et ramènerait brièvement l'ancienne valeur à l'écran. L'écho tardif
+			// d'une écriture réussie déclenche, lui, son propre rafraîchissement.
+			if (etat.aRelire && vivant()) {
+				etat.aRelire = false;
+				void rafraichir().catch(() => {});
+			}
 		}
 	}
 }

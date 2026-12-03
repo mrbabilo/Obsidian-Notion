@@ -22,6 +22,7 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"bloc.rating.groupe": "Évaluation de « {propriete} »",
 	"bloc.rating.etoile": "{n} sur {max}",
 	"donnees.fichierIntrouvable": "La note « {note} » est introuvable (renommée ou supprimée ?) : le bloc ne peut ni lire ni écrire sa propriété.",
+	"donnees.noteNonMarkdown": "« {note} » n'est pas une note Markdown (carte de canvas, fichier JSON…) : le bloc reste en lecture seule, rien n'est écrit.",
 	"donnees.yamlInvalide": "Les propriétés de la note « {note} » ne sont pas un YAML valide : le bloc ne peut pas les lire.",
 	"donnees.yamlInvalideEcriture": "Les propriétés de la note « {note} » ne sont pas un YAML valide : rien n'a été écrit. Corrigez-les d'abord.",
 	"donnees.lectureEchec": "Impossible de lire la propriété « {propriete} ».",

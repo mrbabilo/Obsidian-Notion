@@ -76,18 +76,24 @@ export interface OptionsNombre {
 
 /**
  * Nombre fini d'une valeur de propriété : un nombre, ou un texte numérique (`"3"`) ; avec
- * `pourcentage`, `"40%"` donne 40. Tout le reste (NaN, Infinity, booléen, liste, objet, texte
- * quelconque, vide) donne `null`.
+ * `pourcentage`, `"40%"` donne 40. Un texte n'est accepté que s'il est un décimal simple (signe,
+ * chiffres, point) : « 0x10 », « 0b11 », « 0o7 » et « 1e3 » donnent `null`. Tout le reste (NaN,
+ * Infinity, booléen, liste, objet, texte quelconque, vide) donne `null`.
  */
 export function nombreDepuisValeur(valeur: unknown, options: OptionsNombre = {}): number | null {
 	if (typeof valeur === "number") return Number.isFinite(valeur) ? valeur : null;
 	if (typeof valeur !== "string") return null;
 	let texte = valeur.trim();
 	if (options.pourcentage === true && texte.endsWith("%")) texte = texte.slice(0, -1).trimEnd();
-	if (texte === "") return null;
+	// Décimal simple seulement : `Number("0x10")`, `Number("0b11")`, `Number("1e3")` réussiraient,
+	// mais personne n'écrit une note ou une progression ainsi (et Bases ne les lirait pas comme nombres).
+	if (!NOMBRE_DECIMAL.test(texte)) return null;
 	const nombre = Number(texte);
 	return Number.isFinite(nombre) ? nombre : null;
 }
+
+/** Nombre décimal écrit simplement : signe facultatif, chiffres, partie décimale facultative (`3`, `-2.5`, `.5`, `3.`). */
+const NOMBRE_DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
 
 // ───────────────────────── Lecture ─────────────────────────
 
@@ -108,11 +114,23 @@ export function lireNombreEnCache(app: App, fichier: TFile, propriete: string, o
 }
 
 /**
- * Notes dont le frontmatter illisible a déjà été signalé : une notice par panne, pas une par
- * rafraîchissement (le bloc se relit à chaque modification de la note). Effacée dès que la note
- * redevient lisible.
+ * Avertissements déjà montrés, par clé (`yaml:<chemin>`, `introuvable:<chemin>`, `non-md:<chemin>`) :
+ * une notice par panne et par note, pas une par rafraîchissement ou par bloc (le bloc se relit à
+ * chaque modification de la note). Une clé s'efface dès que la panne cesse.
  */
 const avertis = new Set<string>();
+
+/** Montre `message` une seule fois tant que la panne `cle` dure. */
+export function avertirUneFois(cle: string, message: string): void {
+	if (avertis.has(cle)) return;
+	avertis.add(cle);
+	new Notice(message);
+}
+
+/** La panne `cle` a cessé : un nouvel incident sera de nouveau signalé. */
+export function effacerAvertissement(cle: string): void {
+	avertis.delete(cle);
+}
 
 /** Réservé aux tests : oublie les avertissements déjà émis. */
 export function oublierAvertissements(): void {
@@ -120,8 +138,19 @@ export function oublierAvertissements(): void {
 }
 
 /**
+ * Seule une note Markdown a un frontmatter que `processFrontMatter` sait réécrire. Une carte de
+ * canvas (`.canvas`), un fichier `.base` ou du JSON afficherait un bloc via `sourcePath`, mais y
+ * écrire le **corromprait**. Extension comparée telle que la donne Obsidian (`md`, minuscules).
+ */
+export function estNoteMarkdown(fichier: TFile): boolean {
+	return fichier.extension === "md";
+}
+
+/**
  * Valeur numérique d'une propriété, ou `null` (propriété absente, non numérique, frontmatter
- * absent ou cassé). Ne lève jamais ; un frontmatter cassé ou une lecture en échec donne une notice.
+ * absent ou cassé). Ne lève jamais ; un frontmatter cassé (une notice par panne) ou une lecture en
+ * échec donne une notice. Un fichier qui n'est pas une note Markdown n'est ni lu ni analysé :
+ * `null` **sans** notice (l'appelant, `brancherDonnees`, a déjà prévenu une fois).
  */
 export async function lireProprieteNombre(
 	app: App,
@@ -129,19 +158,17 @@ export async function lireProprieteNombre(
 	propriete: string,
 	options?: OptionsNombre,
 ): Promise<number | null> {
+	if (!estNoteMarkdown(fichier)) return null;
 	try {
 		let proprietes: Proprietes | undefined = frontmatterEnCache(app, fichier);
 		if (proprietes === undefined) {
 			// Cache pas encore prêt, pas de frontmatter, ou YAML qu'Obsidian n'a pas pu lire : on relit le texte.
 			const analyse = analyserFrontmatter(await app.vault.cachedRead(fichier));
 			if (analyse.etat === "invalide") {
-				if (!avertis.has(fichier.path)) {
-					avertis.add(fichier.path);
-					new Notice(t("donnees.yamlInvalide", { note: fichier.path }));
-				}
+				avertirUneFois(`yaml:${fichier.path}`, t("donnees.yamlInvalide", { note: fichier.path }));
 				return null;
 			}
-			avertis.delete(fichier.path);
+			effacerAvertissement(`yaml:${fichier.path}`);
 			proprietes = analyse.etat === "ok" ? analyse.proprietes : undefined;
 		}
 		if (proprietes === undefined || !Object.hasOwn(proprietes, propriete)) return null;
@@ -162,6 +189,14 @@ export async function lireProprieteNombre(
  * supprimée, disque en échec…) — l'appelant s'en sert pour annuler son affichage optimiste.
  * (Écart assumé avec un simple `Promise<void>` : sans ce résultat, l'appelant ne pourrait pas
  * distinguer l'échec sans passer par une exception.)
+ *
+ * Contrat de la valeur : **seul le filtre « fini » est appliqué ici** (NaN et ±Infinity sont refusés).
+ * La borne [0, max] et le caractère entier d'une note sont de la responsabilité de l'appelant, qui
+ * connaît `max` ; `ecrireProprieteNombre(…, 99)` écrit 99.
+ *
+ * Défense en profondeur : un fichier qui n'est pas une note Markdown (carte de canvas, JSON…) n'est
+ * **jamais** écrit : `false` et une notice, sans appel à `processFrontMatter`. Cette notice répond à
+ * une action de l'utilisateur ; `brancherDonnees` rend de toute façon ces blocs non cliquables.
  */
 export async function ecrireProprieteNombre(
 	app: App,
@@ -169,6 +204,10 @@ export async function ecrireProprieteNombre(
 	propriete: string,
 	valeur: number,
 ): Promise<boolean> {
+	if (!estNoteMarkdown(fichier)) {
+		new Notice(t("donnees.noteNonMarkdown", { note: fichier.path }));
+		return false;
+	}
 	// Un nom comme `__proto__` ne s'écrit pas comme une clé ordinaire : refusé plutôt que perdu en silence.
 	if (propriete === "__proto__" || !Number.isFinite(valeur)) {
 		new Notice(t("donnees.ecritureRefusee", { propriete }));

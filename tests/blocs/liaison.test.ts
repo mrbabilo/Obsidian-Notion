@@ -28,6 +28,15 @@ interface OptionsMonde {
 	/** Texte de la note sur « disque » (relu quand le cache n'a rien). */
 	texte?: string;
 	sansFichier?: boolean;
+	/** Extension du fichier de la note (défaut : `md`) ; `canvas` simule une carte de canvas. */
+	extension?: string;
+	/** Chemin de la note (défaut : `Notes/N.md`). */
+	sourcePath?: string;
+	/**
+	 * Le cache d'Obsidian ne reflète l'écriture qu'au moment de l'écho `changed`, déclenché
+	 * **après** la résolution de `processFrontMatter` (comme le vrai : l'indexation est asynchrone).
+	 */
+	echoDiffere?: boolean;
 	/** Écriture rejetée avec cette erreur. */
 	ecritureRejette?: Error;
 	/** Écriture suspendue jusqu'à `liberer()` (pour observer l'affichage optimiste). */
@@ -36,8 +45,8 @@ interface OptionsMonde {
 
 /** Faux Obsidian : coffre, cache, `processFrontMatter` qui écrit puis déclenche `changed` comme le fait Obsidian. */
 function creerMonde(options: OptionsMonde = {}) {
-	const sourcePath = "Notes/N.md";
-	const fichier = { path: sourcePath, extension: "md" } as TFile;
+	const sourcePath = options.sourcePath ?? "Notes/N.md";
+	const fichier = { path: sourcePath, extension: options.extension ?? "md" } as TFile;
 	const cache = new CacheFaux(options.cache);
 	const cachedRead = vi.fn(async (_f: TFile) => options.texte ?? "");
 	const liberations: (() => void)[] = [];
@@ -45,11 +54,15 @@ function creerMonde(options: OptionsMonde = {}) {
 	const processFrontMatter = vi.fn(async (f: TFile, fn: (fm: Record<string, unknown>) => void) => {
 		if (options.ecritureSuspendue) await new Promise<void>((resolve) => liberations.push(resolve));
 		if (options.ecritureRejette) throw options.ecritureRejette;
-		const fm = cache.frontmatter ?? {};
+		const fm = { ...(cache.frontmatter ?? {}) };
 		fn(fm);
-		cache.frontmatter = fm;
 		ecritures.push({ ...fm });
-		cache.trigger("changed", f, "", {});
+		const publier = (): void => {
+			cache.frontmatter = fm;
+			cache.trigger("changed", f, "", {});
+		};
+		if (options.echoDiffere) setTimeout(publier, 5);
+		else publier();
 	});
 	const app = {
 		vault: { getFileByPath: (c: string) => (c === sourcePath && !options.sansFichier ? fichier : null), cachedRead },
@@ -162,14 +175,34 @@ describe("progress lié au frontmatter", () => {
 		expect(largeur(el)).toBe("40%");
 	});
 
-	it("suit un renommage : le fichier est reconnu par son identité, pas par son ancien chemin", async () => {
+	it("suit un renommage : même objet fichier au nouveau chemin → rafraîchi ; autre objet à l'ancien chemin → ignoré", async () => {
 		const { ctx, cache, fichier } = creerMonde({ cache: { avancement: 10 } });
 		const { el } = monter("progress", PROGRESS, ctx);
+		await vider();
+		// Obsidian renomme en place : c'est le même objet `TFile`, dont le chemin change.
 		(fichier as { path: string }).path = "Nouveau/Nom.md";
 		cache.frontmatter = { avancement: 55 };
 		cache.trigger("changed", fichier, "", {});
 		await vider();
 		expect(largeur(el)).toBe("55%");
+
+		// Un fichier distinct qui occupe l'ancien chemin n'est pas la note du bloc.
+		cache.getFileCache.mockClear();
+		cache.frontmatter = { avancement: 90 };
+		cache.trigger("changed", { path: "Notes/N.md", extension: "md" } as TFile, "", {});
+		await vider();
+		expect(cache.getFileCache).not.toHaveBeenCalled();
+		expect(largeur(el)).toBe("55%");
+	});
+
+	it("un fichier distinct qui porte désormais le chemin de la note du bloc la rafraîchit", async () => {
+		const { ctx, cache } = creerMonde({ cache: { avancement: 10 } });
+		const { el } = monter("progress", PROGRESS, ctx);
+		await vider();
+		cache.frontmatter = { avancement: 60 };
+		cache.trigger("changed", { path: "Notes/N.md", extension: "md" } as TFile, "", {});
+		await vider();
+		expect(largeur(el)).toBe("60%");
 	});
 
 	it("YAML cassé : notice, bloc vide, aucune exception", async () => {
@@ -192,6 +225,69 @@ describe("progress lié au frontmatter", () => {
 		const { ctx } = creerMonde({ cache: { avancement: 40 } });
 		const { el } = monter("progress", PROGRESS, ctx);
 		expect(el.querySelector("button, input, [role=slider], [tabindex]")).toBeNull();
+	});
+});
+
+describe("note qui n'est pas une note Markdown (carte de canvas, fichier JSON)", () => {
+	it("rating : lecture seule, aucun écouteur, processFrontMatter jamais appelé, une seule notice", async () => {
+		const { ctx, cache, processFrontMatter, cachedRead } = creerMonde({
+			extension: "canvas",
+			sourcePath: "Cartes/Idees.canvas",
+			cache: { note: 3 },
+		});
+		const a = monter("rating", RATING, ctx);
+		const b = monter("rating", RATING, ctx);
+		expect(messagesNotices()).toEqual([t("donnees.noteNonMarkdown", { note: "Cartes/Idees.canvas" })]);
+		for (const { el } of [a, b]) {
+			expect(el.getAttribute("role")).toBe("img");
+			expect(el.classList.contains("nf-rating--interactif")).toBe(false);
+			expect(etoiles(el).some((e) => e.hasAttribute("tabindex") || e.hasAttribute("role"))).toBe(false);
+			etoiles(el)[1]?.click();
+			etoiles(el)[1]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		}
+		await vider();
+		expect(processFrontMatter).not.toHaveBeenCalled();
+		expect(cachedRead).not.toHaveBeenCalled();
+		expect(cache.nombreAbonnes()).toBe(0);
+	});
+
+	it("progress : lecture seule, aucun écouteur ni relecture du fichier", async () => {
+		const { ctx, cache, cachedRead } = creerMonde({ extension: "canvas", sourcePath: "C.canvas" });
+		const { el } = monter("progress", PROGRESS, ctx);
+		await vider();
+		expect(cache.nombreAbonnes()).toBe(0);
+		expect(cachedRead).not.toHaveBeenCalled();
+		expect(el.classList.contains("nf-progress--vide")).toBe(true);
+	});
+
+	it("n'accepte que l'extension « md » exacte (pas « markdown », pas « MD », pas vide)", () => {
+		for (const extension of ["markdown", "MD", "", "md.bak", "txt"]) {
+			viderNotices();
+			oublierAvertissements();
+			const { ctx, cache } = creerMonde({ extension });
+			const { el } = monter("rating", RATING, ctx);
+			expect(el.getAttribute("role"), extension).toBe("img");
+			expect(cache.nombreAbonnes(), extension).toBe(0);
+		}
+	});
+});
+
+describe("note introuvable : une seule notice", () => {
+	it("deux blocs sur un chemin inconnu ou vide ne produisent qu'une notice", () => {
+		const { ctx } = creerMonde({ sansFichier: true, sourcePath: "" });
+		monter("progress", PROGRESS, ctx);
+		monter("rating", RATING, ctx);
+		monter("rating", RATING, ctx);
+		expect(messagesNotices()).toEqual([t("donnees.fichierIntrouvable", { note: "" })]);
+	});
+
+	it("la note retrouvée puis de nouveau perdue prévient à nouveau", () => {
+		const perdu = creerMonde({ sansFichier: true });
+		monter("progress", PROGRESS, perdu.ctx);
+		const trouve = creerMonde({ cache: { avancement: 1 } });
+		monter("progress", PROGRESS, trouve.ctx);
+		monter("progress", PROGRESS, perdu.ctx);
+		expect(messagesNotices()).toHaveLength(2);
 	});
 });
 
@@ -482,6 +578,57 @@ describe("rating lié au frontmatter", () => {
 		liberer();
 		await vider();
 		expect(pleines(el)).toBe(4);
+	});
+});
+
+describe("rating : relecture après une écriture", () => {
+	it("écho `changed` arrivé APRÈS la résolution de l'écriture : l'affichage ne repasse pas par l'ancienne valeur", async () => {
+		const { ctx, cache } = creerMonde({ cache: { note: 1 }, echoDiffere: true });
+		const { el } = monter("rating", RATING, ctx);
+		const vus: number[] = [];
+		const observer = new MutationObserver(() => vus.push(pleines(el)));
+		observer.observe(el, { subtree: true, attributes: true, childList: true, characterData: true });
+		etoiles(el)[3]?.click();
+		await new Promise((resolve) => setTimeout(resolve, 1));
+		// L'écriture est terminée mais le cache d'Obsidian n'a pas encore ré-indexé la note.
+		expect(cache.frontmatter).toEqual({ note: 1 });
+		expect(pleines(el)).toBe(4);
+		await new Promise((resolve) => setTimeout(resolve, 15));
+		expect(cache.frontmatter).toEqual({ note: 4 });
+		expect(pleines(el)).toBe(4);
+		observer.disconnect();
+		expect(vus.every((n) => n === 4)).toBe(true);
+	});
+
+	it("`changed` externe arrivé pendant une écriture qui échoue : la valeur réelle est relue ensuite", async () => {
+		const { ctx, cache, fichier, liberer } = creerMonde({
+			cache: { note: 1 },
+			ecritureRejette: new Error("disque"),
+			ecritureSuspendue: true,
+		});
+		const { el } = monter("rating", RATING, ctx);
+		etoiles(el)[3]?.click();
+		// Pendant l'écriture, la propriété est modifiée ailleurs (panneau Propriétés).
+		cache.frontmatter = { note: 5 };
+		cache.trigger("changed", fichier, "", {});
+		await vider();
+		expect(pleines(el)).toBe(4);
+		liberer();
+		await vider();
+		// Sans relecture, on afficherait 1 (dernière valeur confirmée) alors que la note dit 5.
+		expect(pleines(el)).toBe(5);
+	});
+
+	it("`changed` externe arrivé pendant une écriture réussie : la valeur réelle l'emporte", async () => {
+		const { ctx, cache, fichier, liberer } = creerMonde({ cache: { note: 1 }, ecritureSuspendue: true, echoDiffere: true });
+		const { el } = monter("rating", RATING, ctx);
+		etoiles(el)[1]?.click();
+		cache.frontmatter = { note: 5, tags: ["x"] };
+		cache.trigger("changed", fichier, "", {});
+		liberer();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		// L'écriture a eu lieu sur le frontmatter courant puis l'écho a publié 2.
+		expect(pleines(el)).toBe(2);
 	});
 });
 
