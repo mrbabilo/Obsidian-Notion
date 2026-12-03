@@ -19,6 +19,8 @@ export function estTypeBloc(valeur: string): valeur is TypeBloc {
 }
 
 const MAX_NOTES_PAR_DEFAUT = 5;
+/** Plafond de `rating.max` : au-delà, le rendu en étoiles n'a plus de sens (et 1e308 est « entier »). */
+const MAX_NOTES_PLAFOND = 20;
 
 type Objet = Readonly<Record<string, unknown>>;
 
@@ -69,10 +71,15 @@ function analyserAction(brute: unknown, numero: number): Resultat<ActionBouton, 
 	const type = champ(brute, "type");
 	if (type === undefined) return echec(t("bloc.erreur.actionForme", { n: numero }));
 	if (typeof type !== "string" || !(TYPES_ACTION as readonly string[]).includes(type)) {
+		// Jamais de sérialisation d'une valeur YAML arbitraire : un alias peut la rendre circulaire.
+		// Les objets et listes reçoivent un message fixe ; seuls les scalaires sont cités.
+		if (typeof type === "object" && type !== null) {
+			return echec(t("bloc.erreur.actionTypeNonTexte", { n: numero, attendus: TYPES_ACTION.join(", ") }));
+		}
 		return echec(
 			t("bloc.erreur.actionType", {
 				n: numero,
-				valeur: typeof type === "string" ? type : JSON.stringify(type) ?? String(type),
+				valeur: String(type),
 				attendus: TYPES_ACTION.join(", "),
 			}),
 		);
@@ -138,6 +145,9 @@ function analyserEvaluation(objet: Objet): Resultat<BlocConfig, ErreurBloc> {
 	if (typeof max !== "number" || !Number.isInteger(max) || max <= 0) {
 		return echec(t("bloc.erreur.champEntier", { champ: "max", type: "rating" }));
 	}
+	if (max > MAX_NOTES_PLAFOND) {
+		return echec(t("bloc.erreur.champPlafond", { champ: "max", type: "rating", plafond: MAX_NOTES_PLAFOND }));
+	}
 	return ok({ type: "rating", propriete: propriete.valeur, max });
 }
 
@@ -149,14 +159,7 @@ const ANALYSEURS: Readonly<Record<TypeBloc, (objet: Objet) => Resultat<BlocConfi
 	rating: analyserEvaluation,
 };
 
-/**
- * Lit et valide le YAML d'un bloc stylé. Ne lève jamais : tout problème (YAML cassé,
- * racine inattendue, champ manquant ou du mauvais type) devient une `ErreurBloc` en français.
- */
-export function parseBloc(type: TypeBloc, yaml: string): Resultat<BlocConfig, ErreurBloc> {
-	// Le type vient d'un langage de bloc de code : on ne se fie pas au typage à l'exécution.
-	if (!estTypeBloc(type)) return echec(t("bloc.erreur.typeInconnu", { type: String(type) }));
-
+function analyserContenu(type: TypeBloc, yaml: string): Resultat<BlocConfig, ErreurBloc> {
 	if (yaml.trim() === "") return echec(t("bloc.erreur.vide", { type }));
 
 	let brut: unknown;
@@ -166,7 +169,7 @@ export function parseBloc(type: TypeBloc, yaml: string): Resultat<BlocConfig, Er
 	} catch (erreur) {
 		return echec(
 			t("bloc.erreur.yamlInvalide", { type }),
-			erreur instanceof Error ? erreur.message : String(erreur),
+			erreur instanceof Error ? erreur.message : undefined,
 		);
 	}
 
@@ -175,4 +178,24 @@ export function parseBloc(type: TypeBloc, yaml: string): Resultat<BlocConfig, Er
 	if (!estObjet(brut)) return echec(t("bloc.erreur.racine", { type }));
 
 	return ANALYSEURS[type](brut);
+}
+
+/**
+ * Lit et valide le YAML d'un bloc stylé. Ne lève jamais : tout problème (YAML cassé,
+ * racine inattendue, champ manquant ou du mauvais type) devient une `ErreurBloc` en français.
+ */
+export function parseBloc(type: TypeBloc, yaml: string): Resultat<BlocConfig, ErreurBloc> {
+	// Les arguments viennent d'un bloc de code : on ne se fie pas au typage à l'exécution.
+	if (!estTypeBloc(type)) {
+		return echec(t("bloc.erreur.typeInconnu", { type: typeof type === "string" ? type : "?" }));
+	}
+	if (typeof yaml !== "string") return echec(t("bloc.erreur.contenuNonTexte", { type }));
+
+	// Filet de sécurité : si quelque chose d'imprévu lève malgré les gardes, c'est une erreur
+	// de bloc affichable, jamais une exception qui casserait le rendu de la note.
+	try {
+		return analyserContenu(type, yaml);
+	} catch {
+		return echec(t("bloc.erreur.inattendue", { type }));
+	}
 }

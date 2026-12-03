@@ -193,6 +193,19 @@ describe("parseBloc — rating", () => {
 	it("refuse une propriété manquante", () => {
 		expect(invalide("rating", "max: 5").message).toContain("propriete");
 	});
+
+	it("plafonne max à 20", () => {
+		expect(valide("rating", "propriete: note\nmax: 20")).toEqual({
+			type: "rating",
+			propriete: "note",
+			max: 20,
+		});
+		for (const max of ["21", "1e308", "1000000"]) {
+			const erreur = invalide("rating", `propriete: note\nmax: ${max}`);
+			expect(erreur.message, `max: ${max}`).toContain("max");
+			expect(erreur.message, `max: ${max}`).toContain("20");
+		}
+	});
 });
 
 describe("parseBloc — robustesse (jamais d'exception)", () => {
@@ -219,9 +232,46 @@ describe("parseBloc — robustesse (jamais d'exception)", () => {
 		}
 	});
 
-	it("refuse les balises YAML dangereuses ou inconnues sans exception", () => {
-		expect(invalide("card", "titre: !!js/function 'function(){}'").message.length).toBeGreaterThan(0);
-		expect(invalide("card", "titre: !!python/object/apply:os.system ['ls']").message.length).toBeGreaterThan(0);
+	it("refuse les balises YAML dangereuses ou inconnues, en nommant la balise (pas une erreur de type incidente)", () => {
+		// `label: x` est valide : seule la balise peut expliquer l'échec.
+		const fonction = invalide("label", "texte: !!js/function 'function(){}'");
+		expect(fonction.message).toContain("YAML");
+		expect(fonction.details).toMatch(/tag/i);
+		expect(fonction.details).toContain("js/function");
+		const python = invalide("label", "texte: !!python/object/apply:os.system ['ls']");
+		expect(python.message).toContain("YAML");
+		expect(python.details).toMatch(/tag/i);
+	});
+
+	it("ne lève pas sur un alias YAML circulaire dans le type d'une action", () => {
+		for (const circulaire of ["&a [*a]", "&a {k: *a}"]) {
+			const yaml = `label: x\nactions:\n  - type: ${circulaire}\n    valeur: x`;
+			expect(() => parseBloc("button", yaml), circulaire).not.toThrow();
+			const erreur = invalide("button", yaml);
+			expect(erreur.message, circulaire).toContain("1");
+			expect(erreur.message, circulaire).toContain("type");
+		}
+	});
+
+	it("ne sérialise jamais une valeur non textuelle dans le message (type d'action objet, liste, nombre…)", () => {
+		for (const brut of ["[a, b]", "{k: v}", "42", "true", "null"]) {
+			const erreur = invalide("button", `label: x\nactions:\n  - type: ${brut}\n    valeur: x`);
+			expect(erreur.message, brut).not.toContain("{");
+			expect(erreur.message, brut).not.toContain("[");
+		}
+	});
+
+	it("refuse un contenu qui n'est pas du texte (invariant « ne lève jamais »)", () => {
+		for (const invalideEntree of [undefined, null, 42, {}, ["a"], Symbol("s")]) {
+			const resultat = parseBloc("card", invalideEntree as never);
+			expect(resultat.ok).toBe(false);
+		}
+	});
+
+	it("supporte un type de bloc inconnu non textuel sans lever", () => {
+		const sansPrototype = Object.create(null) as never;
+		expect(parseBloc(sansPrototype, "titre: a").ok).toBe(false);
+		expect(parseBloc(Symbol("s") as never, "titre: a").ok).toBe(false);
 	});
 
 	it("supporte les clés piégées comme __proto__ ou constructor sans les prendre pour des champs", () => {

@@ -43,6 +43,13 @@ describe("t()", () => {
 		expect(texte).not.toContain("{");
 	});
 
+	it("insère la valeur littéralement, sans la ré-interpréter ($&, $1, {type}…)", () => {
+		for (const piege of ["$&{x}", "$1 $$ $`", "{type}", "{champ}"]) {
+			const texte = t("bloc.erreur.champManquant", { champ: piege, type: "button" });
+			expect(texte).toBe(`Le champ « ${piege} » est obligatoire dans un bloc « button ».`);
+		}
+	});
+
 	it("laisse intacte une marque sans valeur", () => {
 		expect(t("bloc.erreur.champManquant", { champ: "label" })).toContain("{type}");
 	});
