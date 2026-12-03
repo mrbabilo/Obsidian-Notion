@@ -26,6 +26,8 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"action.insertModeLecture": "La note est en mode lecture : passez en édition pour insérer le modèle.",
 	"action.insertAutreNote": "Le modèle ne s'insère que dans la note qui contient le bouton, ouverte en édition (ce bloc est affiché dans une autre note ou un aperçu).",
 	"action.modeleIntrouvable": "Modèle introuvable : « {cible} ».",
+	"action.modeleNonMarkdown": "Le modèle « {cible} » doit être une note Markdown (.md).",
+	"action.modeleTropGros": "Le modèle « {cible} » est trop volumineux (plus de 1 Mo) pour être inséré.",
 	"action.cibleVide": "Cette action n'a pas de cible : renseignez le champ « valeur ».",
 	"action.cibleInterdite": "Cible refusée : le chemin « {cible} » ne peut pas contenir « .. ».",
 	"action.inconnue": "Action inconnue : « {type} ».",

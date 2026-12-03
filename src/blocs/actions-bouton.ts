@@ -21,9 +21,16 @@ function signaler(message: string): void {
 	new Notice(message);
 }
 
-/** Valeur du YAML abrégée pour un message à l'utilisateur. */
-function abreger(valeur: string): string {
-	return valeur.length <= LONGUEUR_MAX_CITATION ? valeur : `${valeur.slice(0, LONGUEUR_MAX_CITATION)}…`;
+/** Taille maximale d'une note-modèle lue pour `insert` (au-delà : refus, pas de lecture). */
+const TAILLE_MAX_MODELE = 1024 * 1024;
+
+/**
+ * Valeur du YAML abrégée pour un message à l'utilisateur. Totale : une valeur qui n'est pas du
+ * texte (nombre, `null`, objet… venus d'un YAML non fiable) ne fait jamais lever.
+ */
+function abreger(valeur: unknown): string {
+	const texte = typeof valeur === "string" ? valeur : typeof valeur === "number" ? String(valeur) : "?";
+	return texte.length <= LONGUEUR_MAX_CITATION ? texte : `${texte.slice(0, LONGUEUR_MAX_CITATION)}…`;
 }
 
 /**
@@ -105,6 +112,16 @@ async function insererModele(valeur: string, cheminNote: string, app: App): Prom
 		signaler(t("action.modeleIntrouvable", { cible: abreger(cible) }));
 		return;
 	}
+	// Une image, un PDF ou un canvas collé dans l'éditeur n'aurait aucun sens ; et un fichier énorme
+	// figerait l'éditeur : on refuse avant de lire.
+	if (modele.extension !== "md") {
+		signaler(t("action.modeleNonMarkdown", { cible: abreger(cible) }));
+		return;
+	}
+	if (modele.stat.size > TAILLE_MAX_MODELE) {
+		signaler(t("action.modeleTropGros", { cible: abreger(cible) }));
+		return;
+	}
 	const contenu = await app.vault.cachedRead(modele);
 
 	const vue = app.workspace.getActiveViewOfType(MarkdownView);
@@ -128,10 +145,9 @@ async function insererModele(valeur: string, cheminNote: string, app: App): Prom
  * Ne rejette jamais : un échec (commande absente, URL refusée, pas d'éditeur, type inconnu…) donne une `Notice`.
  */
 export async function executerAction(action: ActionBouton, app: App, cheminNote: string): Promise<void> {
-	// `type` vient du YAML : malgré le typage, on ne s'y fie pas.
-	const type: string = action.type;
-	const typeCite = abreger(type);
 	try {
+		// `type` vient du YAML : malgré le typage, on ne s'y fie pas (même la lecture de `action` est dans le `try`).
+		const type: string = action.type;
 		switch (type) {
 			case "command":
 				if (!executerCommandeParId(app, action.valeur)) {
@@ -148,10 +164,10 @@ export async function executerAction(action: ActionBouton, app: App, cheminNote:
 				await insererModele(action.valeur, cheminNote, app);
 				return;
 			default:
-				signaler(t("action.inconnue", { type: typeCite }));
+				signaler(t("action.inconnue", { type: abreger(type) }));
 		}
 	} catch {
-		signaler(t("action.echec", { type: typeCite }));
+		signaler(t("action.echec", { type: abreger((action as { type?: unknown } | null)?.type) }));
 	}
 }
 

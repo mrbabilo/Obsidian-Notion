@@ -11,6 +11,10 @@ interface OptionsEspions {
 	ouvertureEchoue?: boolean;
 	/** Contenu de la note-modèle (trouvée sous le nom `Modele`) ; `null` ou absent : modèle introuvable. */
 	modele?: string | null;
+	/** Extension du fichier modèle trouvé. Défaut : `md`. */
+	extensionModele?: string;
+	/** Taille du fichier modèle en octets (`stat.size`). Défaut : celle de son contenu. */
+	tailleModele?: number;
 	/** Pas de vue Markdown active du tout. */
 	sansVue?: boolean;
 	/** `source` = édition (aperçu en direct compris), `preview` = lecture. Défaut : `source`. */
@@ -36,7 +40,13 @@ function creerEspions(options: OptionsEspions = {}): Espions {
 	});
 	const replaceSelection = vi.fn<(texte: string) => void>();
 	const getFirstLinkpathDest = vi.fn<(lien: string, source: string) => TFile | null>((lien) =>
-		lien === "Modele" && typeof options.modele === "string" ? ({ path: "Modeles/Modele.md" } as TFile) : null,
+		lien === "Modele" && typeof options.modele === "string"
+			? ({
+					path: "Modeles/Modele.md",
+					extension: options.extensionModele ?? "md",
+					stat: { size: options.tailleModele ?? options.modele.length },
+				} as TFile)
+			: null,
 	);
 	const cachedRead = vi.fn<(fichier: TFile) => Promise<string>>(async () => options.modele ?? "");
 	const vue = options.sansVue
@@ -150,7 +160,7 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 		const { app, replaceSelection, getFirstLinkpathDest, cachedRead } = creerEspions({ modele: "- [ ] tâche\n" });
 		await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
 		expect(getFirstLinkpathDest).toHaveBeenCalledExactlyOnceWith("Modele", "Notes/N.md");
-		expect(cachedRead).toHaveBeenCalledExactlyOnceWith({ path: "Modeles/Modele.md" });
+		expect(cachedRead).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: "Modeles/Modele.md" }));
 		expect(replaceSelection).toHaveBeenCalledExactlyOnceWith("- [ ] tâche\n");
 		expect(messagesNotices()).toEqual([]);
 	});
@@ -234,6 +244,31 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 		expect(messagesNotices()).toEqual([t("action.insertModeLecture")]);
 	});
 
+	it("insert : refuse un modèle qui n'est pas une note Markdown (image, PDF…) : notice, rien n'est lu ni écrit", async () => {
+		for (const extension of ["png", "pdf", "canvas", ""]) {
+			viderNotices();
+			const { app, cachedRead, replaceSelection } = creerEspions({ modele: "contenu", extensionModele: extension });
+			await executerAction({ type: "insert", valeur: "Modele" }, app, "Notes/N.md");
+			expect(messagesNotices(), extension).toEqual([t("action.modeleNonMarkdown", { cible: "Modele" })]);
+			expect(cachedRead).not.toHaveBeenCalled();
+			expect(replaceSelection).not.toHaveBeenCalled();
+		}
+	});
+
+	it("insert : refuse un modèle de plus de 1 Mo (notice, rien n'est lu) mais accepte exactement 1 Mo", async () => {
+		const trop = creerEspions({ modele: "x", tailleModele: 1024 * 1024 + 1 });
+		await executerAction({ type: "insert", valeur: "Modele" }, trop.app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([t("action.modeleTropGros", { cible: "Modele" })]);
+		expect(trop.cachedRead).not.toHaveBeenCalled();
+		expect(trop.replaceSelection).not.toHaveBeenCalled();
+
+		viderNotices();
+		const limite = creerEspions({ modele: "x", tailleModele: 1024 * 1024 });
+		await executerAction({ type: "insert", valeur: "Modele" }, limite.app, "Notes/N.md");
+		expect(messagesNotices()).toEqual([]);
+		expect(limite.replaceSelection).toHaveBeenCalledExactlyOnceWith("x");
+	});
+
 	it("insert : cible vide ou avec « .. » refusée avant toute lecture", async () => {
 		const { app, getFirstLinkpathDest, replaceSelection } = creerEspions({ modele: "x" });
 		await executerAction({ type: "insert", valeur: "  " }, app, "Notes/N.md");
@@ -314,6 +349,23 @@ describe("executerAction — chaque type appelle la bonne API", () => {
 		expect(openLinkText).not.toHaveBeenCalled();
 		expect(replaceSelection).not.toHaveBeenCalled();
 		expect(ouvrir).not.toHaveBeenCalled();
+	});
+
+	it("ne rejette jamais, même quand le type d'action n'est pas une chaîne (YAML non fiable)", async () => {
+		const { app } = creerEspions();
+		for (const type of [42, null, undefined, { a: 1 }, ["x"], true]) {
+			viderNotices();
+			const action = { type, valeur: "x" } as unknown as ActionBouton;
+			await expect(executerAction(action, app, "N.md")).resolves.toBeUndefined();
+			expect(messagesNotices(), String(type)).toHaveLength(1);
+		}
+		viderNotices();
+		await expect(executerAction({ type: 42 as never, valeur: "x" }, app, "N.md")).resolves.toBeUndefined();
+		expect(messagesNotices()).toEqual([t("action.inconnue", { type: "42" })]);
+		// Une action elle-même invalide ne fait pas rejeter non plus.
+		viderNotices();
+		await expect(executerAction(null as unknown as ActionBouton, app, "N.md")).resolves.toBeUndefined();
+		expect(messagesNotices()).toHaveLength(1);
 	});
 
 	it("ne lève jamais, même quand l'API lève : notice d'échec inattendu", async () => {
