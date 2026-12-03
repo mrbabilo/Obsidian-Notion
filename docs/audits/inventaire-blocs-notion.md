@@ -26,18 +26,19 @@
 | `link_to_page` | lien interne | **wikilink** | page ou base liée |
 | `child_page` | sous-page | note liée + sous-dossier (cartographie validée) | |
 | `child_database` | base inline | **fichier `.base` + embed** (vues limitées, cf. vues observées) | |
-| `column_list` / `column` | **colonnes** | **pas d'équivalent natif** → options : CSS du thème (Notionotion ?), séquences, ou conversion en sections empilées | mise en page perdue sinon |
+| `column_list` / `column` | **colonnes** | **callout `[!colonnes]` en grille CSS** avec sous-callouts `[!col]` et largeurs dans la signature (`|50-50`) ; lisible sans le plugin (callouts empilés) | v1.x ; dépend du drag de blocs ; à confronter à `horizontal-blocks` |
 | `table` + `table_row` | tableau simple | tableau markdown ✓ | largeurs et couleurs de cellules perdues |
-| `table_of_contents` | sommaire automatique | pas de bloc natif → lien vers le panneau Plan ou note | observé dans un toggle chez l'auteur |
+| `table_of_contents` | sommaire automatique | **bloc ```toc du plugin** (lit les titres via metadataCache, liens cliquables, se met à jour seul) | v1 ; observé dans un toggle chez l'auteur |
 | `toggle` | bloc dépliant | liste pliée (`-` + contenu indenté) ou callout vide | children |
-| `synced_block` | bloc synchronisé | **copie** + commentaire d'origine (pas de sync natif) ; source non partagée → placeholder (cas réel observé) | `synced_from` |
+| `synced_block` | bloc synchronisé | **renvoi natif `![[note#^id]]`** — l'original reçoit un identifiant `^id`, chaque instance devient un embed Obsidian : la synchronisation est **préservée** (pas de copie figée) ; l'édition depuis l'embed peut s'appuyer sur le registre (`embed-editor`) ; source non partagée → placeholder (cas réel observé) | `synced_from` |
 | `equation` | formule LaTeX | `$$…$$` ✓ | |
 | `breadcrumb` | fil d'Ariane | omission (ou note) | |
 | `template` | bouton modèle | **déprécié API depuis 2023** → contenu inline + note | |
 | `mention` | mention d'utilisateur/date/page | texte `@nom` (date → propriété) | |
 | **Meeting notes** 🆕 | notes de réunion | à documenter en v2 (page liée + modèle) | nouveau type 2025-2026 |
-| **Tab** 🆕 | **onglets dans la page** | pas d'équivalent natif → headings/callouts consécutifs | nouveau ;observé nulle part dans le compte |
+| **Tab** 🆕 | **onglets dans la page** | candidat **callout `[!onglets]`** (même modèle que les colonnes) | nouveau ; non observé dans le compte |
 | **Transcription** 🆕 | transcription audio | à documenter en v2 | nouveau |
+| **Couleur de bloc** (19 valeurs) | couleur de bloc/texte | **marqueur `%%couleur: bleu%%` en fin de bloc** (commentaire Obsidian, masqué nativement en lecture) → classe CSS `nf-bleu`/`nf-fond-violet` appliquée par le plugin en lecture et live preview ; entrée « Couleur » dans la poignée « … » et la toolbar | v1 ; 19 classes CSS suivant le thème clair/sombre |
 | **Unsupported** (`button`, `form`, `drive`) | **non exposés** (contenu vide, seul le type est signalé) | **bloc-bouton du plugin « à reconfigurer »** pour les boutons ; placeholder pour les autres | confirmation API + docs |
 
 ## Enseignements pour obsidian-notion

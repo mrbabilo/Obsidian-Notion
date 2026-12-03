@@ -208,7 +208,34 @@
 - [ ] **Step 5 : vérification manuelle scriptée** — bord haut, bas, gauche ; **le gras s'applique réellement à la sélection** (pas seulement la position).
 - [ ] **Step 6 : commit** — `feat: toolbar flottante de sélection`
 
-### Tâche 12 : propriétés repliables, fluidité, conflits, release v0.1.0
+### Tâche 12 : bloc table des matières (```toc)
+
+**Fichiers :** modifier `src/blocs/types.ts`, `src/blocs/registre.ts`, `src/blocs/rendu.ts`, `tests/blocs/rendu.test.ts` ; créer `tests/blocs/toc.test.ts`
+
+**Interfaces :**
+- Consomme : `parseBloc` (tâche 2), `ctx.plugin` (metadataCache).
+- Produit : type `"toc"` ajouté à `TypeBloc` — config `{profondeur?: number (défaut 3), numerotee?: boolean (défaut false)}` ; `construireToc(cache: CacheTitres, options): {niveau: number, texte: string, cible: string}[]` **pure** (cache = liste `{niveau, texte}` fournie par les tests, metadataCache en production) ; le rendu produit des liens `[[#Titre]]` cliquables.
+
+- [ ] **Step 1 : tests** — parsing : ```toc vide → défauts, `profondeur: 2` respecté ; `construireToc` : hiérarchie h1/h2/h3 convertie en niveaux indentés, headings exclus selon profondeur, numérotation `1.`/`1.1.` si demandée ; cibles avec caractères spéciaux échappés.
+- [ ] **Step 2 : run** — FAIL.
+- [ ] **Step 3 : implémenter** type + parsing + `construireToc` + rendu (branché sur `app.metadataCache.getFileCache(file).headings` via `ctx.plugin`).
+- [ ] **Step 4 : run + build** — PASS.
+- [ ] **Step 5 : commit** — `feat: bloc table des matières (toc)`
+
+### Tâche 13 : couleurs de bloc (marqueur `%%couleur%%`)
+
+**Fichiers :** créer `src/couleurs/marqueur.ts`, `src/couleurs/extension.ts`, `tests/couleurs/marqueur.test.ts` ; modifier `styles.css` (19 classes), `src/main.ts`, `src/slash/extension.ts` (entrée Couleur), `src/poignees/extension.ts` (menu « … »)
+
+**Interfaces :**
+- Produit : `CLASSES_COULEURS` — mapping des **19 couleurs Notion** (`blue`, `blue_background`, `gray`, `gray_background`, `brown`, `orange`, `yellow`, `green`, `pink`, `purple`, `red` + variantes `_background`…) vers les classes `nf-bleu`, `nf-fond-bleu`… ; `lireMarqueur(ligne: string): {couleur: string | null, ligneNette: string}` **pure** (marqueur `%%couleur: x%%` en fin de bloc, insensible à la casse) ; `poserMarqueur(ligne, couleur): string` (remplace/extrait) ; postprocessor lecture : applique la classe au conteneur du bloc et masque le marqueur ; extension CM6 : `LineDecoration` masquant le marqueur en live preview + classe de ligne ; entrées « Couleur » dans le menu « … » (19 sous-items) et la toolbar de sélection.
+
+- [ ] **Step 1 : tests purs** — `lireMarqueur` : extrait `bleu` de `Texte %%couleur: bleu%%` ; ligne sans marqueur → `null` + ligne intacte ; casse ignorée ; **marqueur dans une ligne contenant déjà `%%…%%`** (commentaire utilisateur) géré sans ambiguïté ; `poserMarqueur` remplace une couleur existante.
+- [ ] **Step 2 : run** — FAIL.
+- [ ] **Step 3 : implémenter** marqueur + postprocessor lecture (jsdom : bloc avec marqueur → classe appliquée, marqueur masqué) + extension CM6 (vérification manuelle scriptée : marqueur invisible hors curseur, visible sur la ligne).
+- [ ] **Step 4 : run + build + vérification manuelle scriptée** — les 19 couleurs rendues en clair et sombre ; menu « … » → Couleur → la ligne change de classe.
+- [ ] **Step 5 : commit** — `feat: couleurs de bloc par marqueur (19 couleurs Notion)`
+
+### Tâche 14 : propriétés repliables, fluidité, conflits, release v0.1.0
 
 **Fichiers :** modifier `src/settings.ts`, `styles.css`, `src/main.ts`, `README.md`, `manifest.json` (`version: "0.1.0"`)
 
