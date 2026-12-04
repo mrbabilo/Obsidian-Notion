@@ -452,7 +452,7 @@ describe("clic sur le bouton rendu (jsdom)", () => {
 	function rendreBouton(actions: ActionBouton[], espions: Espions): HTMLButtonElement {
 		const config: BlocConfig = { type: "button", label: "Go", actions };
 		const ctx = { app: espions.app, plugin: {}, sourcePath: "Notes/N.md" } as unknown as ContexteRendu;
-		const racine = creerElementBloc("button", config, ctx);
+		const racine = creerElementBloc("button", config, ctx, document);
 		document.body.append(racine);
 		const bouton = racine.querySelector("button");
 		if (!bouton) throw new Error("bouton absent");

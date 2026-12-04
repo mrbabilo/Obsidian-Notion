@@ -128,7 +128,7 @@ describe("urlImage — référence → URL affichable", () => {
 describe("creerElementBloc — card", () => {
 	it("rend un div.nf-card avec le titre", () => {
 		const config: BlocConfig = { type: "card", titre: "Ma carte" };
-		const el = creerElementBloc("card", config, creerContexte());
+		const el = creerElementBloc("card", config, creerContexte(), document);
 		expect(el.tagName).toBe("DIV");
 		expect(el.classList.contains("nf-card")).toBe(true);
 		expect(el.querySelector(".nf-card__titre")?.textContent).toBe("Ma carte");
@@ -137,7 +137,7 @@ describe("creerElementBloc — card", () => {
 
 	it("affiche l'image propre de la carte", () => {
 		const ctx = creerContexte({ fichiers: ["img.png"], frontmatter: { banner: "autre.png" } });
-		const el = creerElementBloc("card", { type: "card", titre: "T", image: "[[img.png]]" }, ctx);
+		const el = creerElementBloc("card", { type: "card", titre: "T", image: "[[img.png]]" }, ctx, document);
 		const img = el.querySelector("img");
 		expect(img?.getAttribute("src")).toBe("app://local/img.png");
 		expect(img?.getAttribute("alt")).toBe("T");
@@ -148,12 +148,12 @@ describe("creerElementBloc — card", () => {
 			fichiers: ["b.png", "c.png"],
 			frontmatter: { banner: "b.png", cover: "c.png" },
 		});
-		const el = creerElementBloc("card", { type: "card", titre: "T" }, ctx);
+		const el = creerElementBloc("card", { type: "card", titre: "T" }, ctx, document);
 		expect(el.querySelector("img")?.getAttribute("src")).toBe("app://local/b.png");
 	});
 
 	it("n'envoie pas de référent aux serveurs d'images distantes (referrerPolicy no-referrer)", () => {
-		const distante = creerElementBloc("card", { type: "card", titre: "T", image: "https://exemple.org/a.png" }, creerContexte());
+		const distante = creerElementBloc("card", { type: "card", titre: "T", image: "https://exemple.org/a.png" }, creerContexte(), document);
 		const img = distante.querySelector("img");
 		expect(img?.getAttribute("src")).toBe("https://exemple.org/a.png");
 		// Attribut, pas propriété : jsdom ne reflète pas `referrerPolicy`, les navigateurs lisent l'attribut.
@@ -163,25 +163,25 @@ describe("creerElementBloc — card", () => {
 		expect(attributs.indexOf("referrerpolicy")).toBeGreaterThanOrEqual(0);
 		expect(attributs.indexOf("referrerpolicy")).toBeLessThan(attributs.indexOf("src"));
 		// Une image locale ne quitte pas la machine : pas de réglage superflu.
-		const locale = creerElementBloc("card", { type: "card", titre: "T", image: "a.png" }, creerContexte({ fichiers: ["a.png"] }));
+		const locale = creerElementBloc("card", { type: "card", titre: "T", image: "a.png" }, creerContexte({ fichiers: ["a.png"] }), document);
 		expect(locale.querySelector("img")?.getAttribute("referrerpolicy")).toBeNull();
 	});
 
 	it("n'affiche pas d'image si l'image est introuvable ou dangereuse", () => {
 		const ctx = creerContexte({ frontmatter: { banner: "javascript:alert(1)", cover: "absent.png" } });
-		const el = creerElementBloc("card", { type: "card", titre: "T" }, ctx);
+		const el = creerElementBloc("card", { type: "card", titre: "T" }, ctx, document);
 		expect(el.querySelector("img")).toBeNull();
 		expect(el.querySelector(".nf-erreur")).toBeNull();
 	});
 
 	it("se rend sans erreur quand la note source est introuvable", () => {
-		const el = creerElementBloc("card", { type: "card", titre: "T" }, creerContexte({ sansFichierSource: true }));
+		const el = creerElementBloc("card", { type: "card", titre: "T" }, creerContexte({ sansFichierSource: true }), document);
 		expect(el.classList.contains("nf-card")).toBe(true);
 	});
 
 	it("insère le titre comme texte, jamais comme HTML", () => {
 		const piege = '<img src=x onerror="alert(1)"><b>gras</b>';
-		const el = creerElementBloc("card", { type: "card", titre: piege }, creerContexte());
+		const el = creerElementBloc("card", { type: "card", titre: piege }, creerContexte(), document);
 		expect(el.querySelector(".nf-card__titre")?.textContent).toBe(piege);
 		expect(el.querySelector("b")).toBeNull();
 		expect(el.querySelector("img")).toBeNull();
@@ -190,7 +190,7 @@ describe("creerElementBloc — card", () => {
 
 describe("creerElementBloc — label", () => {
 	it("rend un span.nf-label.nf-label--{couleur}", () => {
-		const el = creerElementBloc("label", { type: "label", texte: "Urgent", couleur: "red" }, creerContexte());
+		const el = creerElementBloc("label", { type: "label", texte: "Urgent", couleur: "red" }, creerContexte(), document);
 		expect(el.tagName).toBe("SPAN");
 		expect(el.classList.contains("nf-label")).toBe(true);
 		expect(el.classList.contains("nf-label--red")).toBe(true);
@@ -198,25 +198,25 @@ describe("creerElementBloc — label", () => {
 	});
 
 	it("n'ajoute pas de classe de couleur sans couleur", () => {
-		const el = creerElementBloc("label", { type: "label", texte: "x" }, creerContexte());
+		const el = creerElementBloc("label", { type: "label", texte: "x" }, creerContexte(), document);
 		expect([...el.classList]).toEqual(["nf-label"]);
 	});
 
 	it("ne laisse pas la couleur injecter de classes ni lever d'exception", () => {
 		for (const couleur of ["red blue", "a\"b", "<script>", "  ", "Rouge vif", "é"]) {
-			const el = creerElementBloc("label", { type: "label", texte: "x", couleur }, creerContexte());
+			const el = creerElementBloc("label", { type: "label", texte: "x", couleur }, creerContexte(), document);
 			expect(el.classList.contains("nf-label"), couleur).toBe(true);
 			expect(el.classList.length, couleur).toBeLessThanOrEqual(2);
 		}
 	});
 
 	it("normalise la casse de la couleur", () => {
-		const el = creerElementBloc("label", { type: "label", texte: "x", couleur: "Blue" }, creerContexte());
+		const el = creerElementBloc("label", { type: "label", texte: "x", couleur: "Blue" }, creerContexte(), document);
 		expect(el.classList.contains("nf-label--blue")).toBe(true);
 	});
 
 	it("insère le texte comme texte", () => {
-		const el = creerElementBloc("label", { type: "label", texte: "<b>x</b>" }, creerContexte());
+		const el = creerElementBloc("label", { type: "label", texte: "<b>x</b>" }, creerContexte(), document);
 		expect(el.querySelector("b")).toBeNull();
 		expect(el.textContent).toBe("<b>x</b>");
 	});
@@ -225,7 +225,7 @@ describe("creerElementBloc — label", () => {
 describe("creerElementBloc — button", () => {
 	it("rend un div.nf-button avec un button portant le label", () => {
 		const config: BlocConfig = { type: "button", label: "Aller", actions: [{ type: "url", valeur: "https://exemple.org" }] };
-		const el = creerElementBloc("button", config, creerContexte());
+		const el = creerElementBloc("button", config, creerContexte(), document);
 		expect(el.classList.contains("nf-button")).toBe(true);
 		const bouton = el.querySelector("button");
 		expect(bouton?.textContent).toBe("Aller");
@@ -234,7 +234,7 @@ describe("creerElementBloc — button", () => {
 
 	it("insère le label comme texte", () => {
 		const config: BlocConfig = { type: "button", label: "<i>x</i>", actions: [{ type: "open", valeur: "N" }] };
-		const el = creerElementBloc("button", config, creerContexte());
+		const el = creerElementBloc("button", config, creerContexte(), document);
 		expect(el.querySelector("i")).toBeNull();
 	});
 });
@@ -243,7 +243,7 @@ describe("creerElementBloc — progress", () => {
 	const config: BlocConfig = { type: "progress", propriete: "avancement" };
 
 	it("affiche la valeur lue dans le frontmatter", () => {
-		const el = creerElementBloc("progress", config, creerContexte({ frontmatter: { avancement: 40 } }));
+		const el = creerElementBloc("progress", config, creerContexte({ frontmatter: { avancement: 40 } }), document);
 		expect(el.classList.contains("nf-progress")).toBe(true);
 		const barre = el.querySelector<HTMLElement>(".nf-progress__remplissage");
 		expect(barre?.style.width).toBe("40%");
@@ -251,15 +251,15 @@ describe("creerElementBloc — progress", () => {
 	});
 
 	it("borne la valeur entre 0 et 100", () => {
-		const trop = creerElementBloc("progress", config, creerContexte({ frontmatter: { avancement: 250 } }));
+		const trop = creerElementBloc("progress", config, creerContexte({ frontmatter: { avancement: 250 } }), document);
 		expect(trop.querySelector<HTMLElement>(".nf-progress__remplissage")?.style.width).toBe("100%");
-		const moins = creerElementBloc("progress", config, creerContexte({ frontmatter: { avancement: -5 } }));
+		const moins = creerElementBloc("progress", config, creerContexte({ frontmatter: { avancement: -5 } }), document);
 		expect(moins.querySelector<HTMLElement>(".nf-progress__remplissage")?.style.width).toBe("0%");
 	});
 
 	it("rend un état vide sans erreur quand la valeur est absente ou invalide", () => {
 		for (const frontmatter of [undefined, {}, { avancement: "beaucoup" }, { avancement: null }, { avancement: NaN }]) {
-			const el = creerElementBloc("progress", config, creerContexte(frontmatter ? { frontmatter } : {}));
+			const el = creerElementBloc("progress", config, creerContexte(frontmatter ? { frontmatter } : {}), document);
 			expect(el.classList.contains("nf-progress"), JSON.stringify(frontmatter)).toBe(true);
 			expect(el.classList.contains("nf-progress--vide")).toBe(true);
 			expect(el.querySelector("[role=progressbar]")?.hasAttribute("aria-valuenow")).toBe(false);
@@ -271,13 +271,13 @@ describe("creerElementBloc — progress", () => {
 
 describe("creerElementBloc — progress, pourcentage écrit", () => {
 	it("accepte « 40% » (le % est retiré) pour une progression", () => {
-		const el = creerElementBloc("progress", { type: "progress", propriete: "avancement" }, creerContexte({ frontmatter: { avancement: "40%" } }));
+		const el = creerElementBloc("progress", { type: "progress", propriete: "avancement" }, creerContexte({ frontmatter: { avancement: "40%" } }), document);
 		expect(el.querySelector<HTMLElement>(".nf-progress__remplissage")?.style.width).toBe("40%");
 		expect(el.classList.contains("nf-progress--vide")).toBe(false);
 	});
 
 	it("« 40% » n'est pas une note valide pour un rating", () => {
-		const el = creerElementBloc("rating", { type: "rating", propriete: "note", max: 5 }, creerContexte({ frontmatter: { note: "4%" } }));
+		const el = creerElementBloc("rating", { type: "rating", propriete: "note", max: 5 }, creerContexte({ frontmatter: { note: "4%" } }), document);
 		expect(el.classList.contains("nf-rating--vide")).toBe(true);
 	});
 });
@@ -286,30 +286,30 @@ describe("creerElementBloc — rating", () => {
 	const config: BlocConfig = { type: "rating", propriete: "note", max: 5 };
 
 	it("rend max étoiles dont `valeur` pleines", () => {
-		const el = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: 3 } }));
+		const el = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: 3 } }), document);
 		expect(el.classList.contains("nf-rating")).toBe(true);
 		expect(el.querySelectorAll(".nf-rating__etoile")).toHaveLength(5);
 		expect(el.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(3);
 	});
 
 	it("borne la valeur par max et arrondit", () => {
-		const trop = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: 9 } }));
+		const trop = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: 9 } }), document);
 		expect(trop.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(5);
-		const decimale = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: 2.6 } }));
+		const decimale = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: 2.6 } }), document);
 		expect(decimale.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(3);
-		const negative = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: -2 } }));
+		const negative = creerElementBloc("rating", config, creerContexte({ frontmatter: { note: -2 } }), document);
 		expect(negative.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(0);
 	});
 
 	it("respecte max", () => {
-		const el = creerElementBloc("rating", { type: "rating", propriete: "note", max: 10 }, creerContexte({ frontmatter: { note: 7 } }));
+		const el = creerElementBloc("rating", { type: "rating", propriete: "note", max: 10 }, creerContexte({ frontmatter: { note: 7 } }), document);
 		expect(el.querySelectorAll(".nf-rating__etoile")).toHaveLength(10);
 		expect(el.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(7);
 	});
 
 	it("rend un état vide sans erreur quand la valeur est absente", () => {
 		for (const frontmatter of [undefined, {}, { note: "bien" }]) {
-			const el = creerElementBloc("rating", config, creerContexte(frontmatter ? { frontmatter } : {}));
+			const el = creerElementBloc("rating", config, creerContexte(frontmatter ? { frontmatter } : {}), document);
 			expect(el.querySelectorAll(".nf-rating__etoile"), JSON.stringify(frontmatter)).toHaveLength(5);
 			expect(el.querySelectorAll(".nf-rating__etoile--pleine")).toHaveLength(0);
 			expect(el.querySelector(".nf-erreur")).toBeNull();
@@ -405,12 +405,12 @@ describe("creerElementBloc — robustesse", () => {
 		(ctx.app.metadataCache as unknown as { getFileCache: () => never }).getFileCache = () => {
 			throw new Error("cache cassé");
 		};
-		const el = creerElementBloc("progress", { type: "progress", propriete: "x" }, ctx);
+		const el = creerElementBloc("progress", { type: "progress", propriete: "x" }, ctx, document);
 		expect(el).toBeInstanceOf(HTMLElement);
 	});
 
 	it("affiche une erreur si le type annoncé ne correspond pas à la configuration", () => {
-		const el = creerElementBloc("card", { type: "label", texte: "x" }, creerContexte());
+		const el = creerElementBloc("card", { type: "label", texte: "x" }, creerContexte(), document);
 		expect(el.classList.contains("nf-erreur")).toBe(true);
 	});
 });

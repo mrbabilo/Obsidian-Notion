@@ -54,10 +54,18 @@ export default class NotionFlowPlugin extends Plugin {
 					ctx.addChild(cycle);
 					rendreBloc(type, source, el, { app: this.app, plugin: this, sourcePath: ctx.sourcePath }, cycle);
 				});
-			} catch {
-				// Toute erreur d'enregistrement se traite pareil : la seule cause connue est le langage déjà pris.
+			} catch (erreur) {
+				// Quelle que soit la cause, la garde est coupée (le post-processeur de lecture est déjà
+				// enregistré, voir ci-dessus). Seul le message dépend de la cause : « already registered »
+				// est le conflit avec un autre plugin ; toute autre erreur est dite telle quelle.
 				actif = false;
-				new Notice(t("bloc.conflitLangage", { langage: type }), 15000);
+				const texte = String(erreur);
+				if (/already registered/i.test(texte)) {
+					new Notice(t("bloc.conflitLangage", { langage: type }), 15000);
+				} else {
+					const detail = texte.length > 200 ? `${texte.slice(0, 200)}…` : texte;
+					new Notice(t("bloc.enregistrementImpossible", { langage: type, detail }), 15000);
+				}
 			}
 		}
 	}

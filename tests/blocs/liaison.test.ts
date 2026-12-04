@@ -86,7 +86,7 @@ function creerMonde(options: OptionsMonde = {}) {
 /** Rend et branche un bloc ; `cycle` est le composant de vie du bloc, chargé. */
 function monter(type: TypeBloc, config: BlocConfig, ctx: ContexteRendu) {
 	const cycle = creerCycle();
-	const el = creerElementBloc(type, config, ctx);
+	const el = creerElementBloc(type, config, ctx, document);
 	brancherDonnees(el, type, config, ctx, cycle);
 	return { el, cycle };
 }

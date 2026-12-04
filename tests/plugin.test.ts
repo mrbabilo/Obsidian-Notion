@@ -158,6 +158,32 @@ describe("langage de bloc déjà pris par un autre plugin (ex. Buttons : ```butt
 		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
 	});
 
+	it("une autre erreur d'enregistrement n'est pas présentée comme un conflit : notice distincte avec le message réel, garde coupée, autres langages enregistrés", async () => {
+		const plugin = creerPlugin();
+		enregistrementsDe(plugin).erreursAutres.set("card", "boom inattendu");
+		await expect(plugin.onload()).resolves.toBeUndefined();
+		const messages = messagesNotices();
+		expect(messages).toHaveLength(1);
+		expect(messages[0]).toBe(t("bloc.enregistrementImpossible", { langage: "card", detail: "Error: boom inattendu" }));
+		expect(messages[0]).not.toContain("déjà pris");
+		const fuite = enregistrementsDe(plugin).processeursBlocs.find((p) => p.langage === "card");
+		const el = document.createElement("div");
+		const { ctx, addChild } = ctxMarkdown();
+		await fuite?.gestionnaire("titre: T", el, ctx);
+		expect(el.childNodes).toHaveLength(0);
+		expect(addChild).not.toHaveBeenCalled();
+		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(4);
+	});
+
+	it("le message réel d'une autre erreur est tronqué dans la notice", async () => {
+		const plugin = creerPlugin();
+		enregistrementsDe(plugin).erreursAutres.set("label", "x".repeat(1000));
+		await plugin.onload();
+		const [message] = messagesNotices();
+		expect(message!.length).toBeLessThan(400);
+		expect(message).toContain("…");
+	});
+
 	it("sans conflit : aucune notice, cinq langages acceptés", async () => {
 		const plugin = creerPlugin();
 		await plugin.onload();

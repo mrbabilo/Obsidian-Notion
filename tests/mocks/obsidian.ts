@@ -157,6 +157,8 @@ export interface EnregistrementsPlugin {
 	 * enregistré son post-processeur de lecture à ce moment et ne le retire jamais (`refuse: true`).
 	 */
 	langagesPris: Set<string>;
+	/** Langages dont l'enregistrement lève une autre erreur que « already registered » (valeur : son message). */
+	erreursAutres: Map<string, string>;
 }
 
 /** Gestionnaire d'un bloc de code, tel que le reçoit `registerMarkdownCodeBlockProcessor`. */
@@ -252,7 +254,7 @@ export class Plugin extends Component {
 		super();
 		this.app = app;
 		this.manifest = manifest;
-		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set() });
+		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map() });
 	}
 
 	addSettingTab(onglet: PluginSettingTabReel): void {
@@ -272,6 +274,11 @@ export class Plugin extends Component {
 		const refuse = enregistre.langagesPris.has(langage);
 		enregistre.processeursBlocs.push({ langage, gestionnaire, ordre: sortOrder, refuse });
 		if (refuse) throw new Error(`Code block post processor for language "${langage}" is already registered`);
+		const autre = enregistre.erreursAutres.get(langage);
+		if (autre !== undefined) {
+			enregistre.processeursBlocs[enregistre.processeursBlocs.length - 1]!.refuse = true;
+			throw new Error(autre);
+		}
 		const processeur: MarkdownPostProcessor = () => {};
 		if (sortOrder !== undefined) processeur.sortOrder = sortOrder;
 		return processeur;

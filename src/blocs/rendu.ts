@@ -49,7 +49,7 @@ function creer<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Bloc d'erreur : le message vient de `ErreurBloc` et peut citer du YAML, donc `textContent` seul. */
-export function creerElementErreur(erreur: ErreurBloc, doc: Document = document): HTMLElement {
+export function creerElementErreur(erreur: ErreurBloc, doc: Document): HTMLElement {
 	const el = creer(doc, "div", ["nf-erreur"], erreur.message);
 	if (erreur.details !== undefined) el.title = erreur.details;
 	return el;
@@ -255,7 +255,7 @@ function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: 
  * `type` est le langage du fence ; il doit correspondre à `config.type`. `doc` est le document dans
  * lequel créer les éléments : `el.ownerDocument` du conteneur pour {@link rendreBloc}.
  */
-export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: ContexteRendu, doc: Document = document): HTMLElement {
+export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: ContexteRendu, doc: Document): HTMLElement {
 	try {
 		if (config.type !== type) return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) }, doc);
 		switch (config.type) {
