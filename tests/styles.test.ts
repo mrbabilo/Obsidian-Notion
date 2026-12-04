@@ -11,13 +11,17 @@ import { TYPES_BLOC } from "../src/blocs/types";
 
 const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
 const MARQUE = "Coexistence avec le live preview";
+/** Début de la section suivante : les règles de coexistence s'arrêtent là. */
+const MARQUE_MENU_SLASH = "Menu slash (popover DOM custom";
 
 /** Règles `sélecteurs { déclarations }` de la section de coexistence (les commentaires sont retirés). */
 function reglesCoexistence(): { selecteurs: string[]; declarations: string }[] {
 	const debut = css.indexOf(MARQUE);
 	if (debut < 0) return [];
-	// La marque est dans le commentaire d'en-tête de la section : on repart de la fin de ce commentaire.
-	const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+	// La marque est dans le commentaire d'en-tête de la section : on repart de la fin de ce commentaire,
+	// et la section s'arrête à celle du menu slash (tâche 8b) qui la suit.
+	const fin = css.indexOf(MARQUE_MENU_SLASH, debut);
+	const reste = css.slice(css.indexOf("*/", debut) + 2, fin === -1 ? undefined : css.lastIndexOf("/*", fin)).replace(/\/\*[\s\S]*?\*\//g, "");
 	const regles: { selecteurs: string[]; declarations: string }[] = [];
 	for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 		regles.push({
@@ -89,5 +93,77 @@ describe("styles.css — coexistence avec le live preview", () => {
 
 	it("est un CSS bien formé (accolades équilibrées)", () => {
 		expect(css.split("{").length).toBe(css.split("}").length);
+	});
+});
+
+describe("styles.css — menu slash (popover DOM custom, tâche 8b)", () => {
+	/** Règles de la section du menu slash, de sa marque à la fin du fichier. */
+	function reglesMenuSlash(): { selecteurs: string[]; declarations: string }[] {
+		const debut = css.indexOf(MARQUE_MENU_SLASH);
+		expect(debut, "la section du menu slash a disparu").toBeGreaterThan(-1);
+		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const regles: { selecteurs: string[]; declarations: string }[] = [];
+		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			regles.push({
+				selecteurs: (correspondance[1] ?? "").split(",").map((s) => s.trim()),
+				declarations: (correspondance[2] ?? "").trim(),
+			});
+		}
+		return regles;
+	}
+
+	const regles = reglesMenuSlash();
+	const declarationDe = (classe: string): string =>
+		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`) || s.startsWith(`${classe}.`)))?.declarations ?? "";
+
+	it("style chaque bloc du composant : popover, liste, groupes, items, pied, annonce, indication", () => {
+		for (const classe of [
+			".nf-slash",
+			".nf-slash--invisible",
+			".nf-slash__liste",
+			".nf-slash__groupe",
+			".nf-slash__entete",
+			".nf-slash__item",
+			".nf-slash__item--selectionne",
+			".nf-slash__coche",
+			".nf-slash__texte",
+			".nf-slash__libelle",
+			".nf-slash__sous-libelle",
+			".nf-slash__raccourci",
+			".nf-slash__vide",
+			".nf-slash__pied",
+			".nf-slash__fermer",
+			".nf-slash__annonce",
+			".nf-slash__placeholder",
+		]) {
+			expect(declarationDe(classe), classe).not.toBe("");
+		}
+	});
+
+	it("l'état invisible reste mesurable (l'extension lit offsetWidth avant le placement)", () => {
+		const declarations = declarationDe(".nf-slash--invisible");
+		expect(declarations).not.toMatch(/display:\s*none/);
+		expect(declarations).toMatch(/visibility:\s*hidden/);
+	});
+
+	it("positionnée en coordonnées du viewport (l'extension écrit left/top en style en ligne)", () => {
+		expect(declarationDe(".nf-slash")).toMatch(/position:\s*fixed/);
+		expect(declarationDe(".nf-slash")).toMatch(/z-index:\s*var\(--layer-/);
+	});
+
+	it("n'emploie que des variables d'Obsidian pour les couleurs, jamais !important", () => {
+		for (const { declarations } of regles) {
+			expect(declarations).not.toContain("!important");
+			expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+		}
+		// Les longueurs hors gabarit viennent des variables d'Obsidian (les bornes de gabarit
+		// `min(21rem, 90vw)` de la popover sont volontairement exemptées : elles bornent la
+		// fenêtre, elles ne l'habillent pas).
+		const sansBornes = regles
+			.map((r) => r.declarations)
+			.join(";")
+			.replace(/min\([^)]*rem[^)]*vw\)|max-height:\s*min\([^)]*rem[^)]*vh\)/g, "");
+		const sansVariables = sansBornes.replace(/var\([^)]*\)/g, "");
+		expect(sansVariables).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|rem)\b/);
 	});
 });

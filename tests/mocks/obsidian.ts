@@ -321,7 +321,9 @@ export abstract class PluginSettingTab {
 
 /** Application minimale, à enrichir quand du code testé lit `app`. */
 export function creerApp(): App {
-	return {} as App;
+	// `workspace.updateOptions` est appelé par le plugin quand son tableau d'extensions CM6 change
+	// (tâche 8b) : le contrat réel du mock s'étend au fur et à mesure.
+	return { workspace: { updateOptions: () => {} } } as unknown as App;
 }
 
 /** Commande enregistrée par `Setting.addText` / `addToggle`, relue par les tests. */

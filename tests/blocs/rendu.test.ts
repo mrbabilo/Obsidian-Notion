@@ -27,6 +27,7 @@ function creerContexte(options: {
 			getFirstLinkpathDest: (lien: string) =>
 				(options.fichiers ?? []).includes(lien) ? ({ path: lien } as TFile) : null,
 		},
+		workspace: { updateOptions: () => {} },
 	} as unknown as App;
 	return { app, plugin: {} as NotionFlowPlugin, sourcePath };
 }

@@ -68,6 +68,7 @@ function creerMonde(options: OptionsMonde = {}) {
 		vault: { getFileByPath: (c: string) => (c === sourcePath && !options.sansFichier ? fichier : null), cachedRead },
 		metadataCache: cache,
 		fileManager: { processFrontMatter },
+		workspace: { updateOptions: () => {} },
 	} as unknown as App;
 	const ctx: ContexteRendu = { app, plugin: {} as NotionFlowPlugin, sourcePath };
 	return {

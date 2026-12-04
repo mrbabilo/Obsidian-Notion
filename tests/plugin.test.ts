@@ -52,10 +52,44 @@ describe("NotionFlowPlugin", () => {
 		expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
 	});
 
-	it("n'enregistre aucune extension au squelette", async () => {
-		const plugin = creerPlugin();
+	/**
+	 * Un plugin chargé avec un espace de travail espion : `updateOptions` est ce qu'Obsidian
+	 * appelle quand le tableau d'extensions du plugin change (le mock du module ne le porte pas,
+	 * `creerApp` restant minimal pour les autres tests).
+	 */
+	function creerPluginAvecMenu(): { plugin: NotionFlowPlugin; miseAJourOptions: ReturnType<typeof vi.fn> } {
+		const miseAJourOptions = vi.fn();
+		const app = { workspace: { updateOptions: miseAJourOptions } } as unknown as App;
+		return { plugin: new NotionFlowPlugin(app, manifeste), miseAJourOptions };
+	}
+
+	it("enregistre l'extension du menu slash via chargementExtensions, muni des réglages chargés", async () => {
+		const { plugin, miseAJourOptions } = creerPluginAvecMenu();
+		await plugin.saveData({ caractereMenu: "!" });
 		await plugin.onload();
-		expect(enregistrementsDe(plugin).extensions).toEqual([]);
+		const extensions = enregistrementsDe(plugin).extensions;
+		expect(extensions).toHaveLength(1);
+		// Un tableau : Obsidian le lit à chaque (re)création d'éditeur, et le modifie à chaud.
+		expect(extensions[0]).toBeInstanceOf(Array);
+		// Et les éditeurs déjà ouverts reçoivent l'extension : l'espace de travail est averti.
+		expect(miseAJourOptions).toHaveBeenCalled();
+	});
+
+	it("un réglage du menu change recrée l'extension dans le même tableau, sans enregistrer deux fois", async () => {
+		const { plugin, miseAJourOptions } = creerPluginAvecMenu();
+		await plugin.onload();
+		const extensions = enregistrementsDe(plugin).extensions;
+		expect(extensions).toHaveLength(1);
+		const avant = (extensions[0] as unknown[])[0];
+		miseAJourOptions.mockClear();
+		plugin.reconfigurerMenuSlash();
+		// Le même tableau, une extension neuve : Obsidian relit le tableau à updateOptions.
+		expect(extensions).toHaveLength(1);
+		expect((extensions[0] as unknown[])[0]).not.toBe(avant);
+		expect(miseAJourOptions).toHaveBeenCalled();
+		// Une reconfiguration ne duplique pas l'enregistrement.
+		plugin.reconfigurerMenuSlash();
+		expect(enregistrementsDe(plugin).extensions).toHaveLength(1);
 	});
 });
 
