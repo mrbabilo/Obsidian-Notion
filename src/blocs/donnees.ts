@@ -117,6 +117,13 @@ export function lireNombreEnCache(app: App, fichier: TFile, propriete: string, o
  * Avertissements déjà montrés, par clé (`yaml:<chemin>`, `introuvable:<chemin>`, `non-md:<chemin>`) :
  * une notice par panne et par note, pas une par rafraîchissement ou par bloc (le bloc se relit à
  * chaque modification de la note). Une clé s'efface dès que la panne cesse.
+ *
+ * L'ensemble est au niveau du **module**, pas d'un bloc ni d'un widget : en live preview, chaque
+ * entrée puis sortie du curseur dans un bloc recrée son rendu (nouvelle instance, nouveau cycle),
+ * qui ne répète donc pas la notice tant que la panne dure. Choix assumé : une clé n'est purgée que
+ * quand un rendu **constate la guérison** ; une note supprimée puis jamais rouverte garde sa clé.
+ * L'ensemble reste borné par le nombre de notes en panne pendant la session (des chaînes courtes) :
+ * c'est acceptable, et plus simple qu'un suivi des suppressions de fichiers.
  */
 const avertis = new Set<string>();
 

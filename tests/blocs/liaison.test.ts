@@ -278,7 +278,23 @@ describe("note introuvable : une seule notice", () => {
 		monter("progress", PROGRESS, ctx);
 		monter("rating", RATING, ctx);
 		monter("rating", RATING, ctx);
-		expect(messagesNotices()).toEqual([t("donnees.fichierIntrouvable", { note: "" })]);
+		expect(messagesNotices()).toEqual([t("donnees.fichierIntrouvableSansChemin")]);
+	});
+
+	it("chemin vide : message sans guillemets vides ; chemin inconnu : le chemin est cité", () => {
+		const vide = creerMonde({ sansFichier: true, sourcePath: "" });
+		monter("rating", RATING, vide.ctx);
+		const [messageVide] = messagesNotices();
+		expect(messageVide).toBeDefined();
+		expect(messageVide).not.toContain("« »");
+		expect(messageVide).not.toContain("«  »");
+		expect(messageVide).toContain("note de ce bloc");
+
+		viderNotices();
+		const inconnu = creerMonde({ sansFichier: true, sourcePath: "Dossier/Absente.md" });
+		monter("rating", RATING, inconnu.ctx);
+		expect(messagesNotices()).toEqual([t("donnees.fichierIntrouvable", { note: "Dossier/Absente.md" })]);
+		expect(messagesNotices()[0]).toContain("« Dossier/Absente.md »");
 	});
 
 	it("la note retrouvée puis de nouveau perdue prévient à nouveau", () => {
@@ -581,6 +597,159 @@ describe("rating lié au frontmatter", () => {
 	});
 });
 
+describe("rating : clavier et clic dans un widget (live preview, callout)", () => {
+	/** Monte le rating dans le document ; `remontes` recueille les touches/clics qui atteignent `document`. */
+	function monterDansDocument(note: number) {
+		const monde = creerMonde({ cache: { note } });
+		const { el } = monter("rating", RATING, monde.ctx);
+		document.body.append(el);
+		const remontes: string[] = [];
+		const ecouteur = (evenement: Event): void => {
+			remontes.push(evenement.type);
+		};
+		document.addEventListener("keydown", ecouteur);
+		document.addEventListener("click", ecouteur);
+		const nettoyer = (): void => {
+			document.removeEventListener("keydown", ecouteur);
+			document.removeEventListener("click", ecouteur);
+			el.remove();
+		};
+		return { ...monde, el, remontes, nettoyer };
+	}
+	const touche = (key: string, modificateurs: KeyboardEventInit = {}): KeyboardEvent =>
+		new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modificateurs });
+
+	it("une touche avec Ctrl, Cmd ou Alt n'est pas traitée : ni écriture, ni focus déplacé, ni événement arrêté", async () => {
+		const { el, ecritures, remontes, nettoyer } = monterDansDocument(2);
+		const liste = etoiles(el);
+		liste[1]?.focus();
+		for (const modificateur of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+			for (const key of ["Enter", " ", "ArrowRight", "Home"]) {
+				const evenement = touche(key, modificateur);
+				liste[1]?.dispatchEvent(evenement);
+				expect(evenement.defaultPrevented, `${key} ${JSON.stringify(modificateur)}`).toBe(false);
+			}
+		}
+		await vider();
+		expect(ecritures).toEqual([]);
+		expect(document.activeElement).toBe(liste[1]);
+		// Les 12 événements sont remontés jusqu'au document : les raccourcis d'Obsidian restent disponibles.
+		expect(remontes).toEqual(Array<string>(12).fill("keydown"));
+		nettoyer();
+	});
+
+	it("une touche traitée (Entrée, Espace, flèches, Début, Fin) est arrêtée avant les raccourcis d'Obsidian", async () => {
+		const { el, remontes, nettoyer } = monterDansDocument(2);
+		const liste = etoiles(el);
+		liste[1]?.focus();
+		for (const key of ["Enter", " ", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"]) {
+			const evenement = touche(key);
+			(document.activeElement ?? liste[1])?.dispatchEvent(evenement);
+			expect(evenement.defaultPrevented, key).toBe(true);
+		}
+		await vider();
+		expect(remontes).toEqual([]);
+		nettoyer();
+	});
+
+	it("une touche non traitée (lettre) n'est ni empêchée ni arrêtée", () => {
+		const { el, remontes, nettoyer } = monterDansDocument(2);
+		const evenement = touche("a");
+		etoiles(el)[1]?.dispatchEvent(evenement);
+		expect(evenement.defaultPrevented).toBe(false);
+		expect(remontes).toEqual(["keydown"]);
+		nettoyer();
+	});
+
+	it("le clic sur une étoile appelle preventDefault (un callout ne bascule pas en source)", async () => {
+		const { el, ecritures, nettoyer } = monterDansDocument(1);
+		const clic = new MouseEvent("click", { bubbles: true, cancelable: true });
+		etoiles(el)[2]?.dispatchEvent(clic);
+		expect(clic.defaultPrevented).toBe(true);
+		await vider();
+		expect(ecritures).toEqual([{ note: 3 }]);
+		nettoyer();
+	});
+});
+
+describe("notices à travers plusieurs rendus d'un même bloc (réentrées du curseur en live preview)", () => {
+	it("note introuvable : une seule notice pour deux rendus successifs, une seconde après guérison puis nouvelle panne", () => {
+		const perdu = creerMonde({ sansFichier: true });
+		const premier = monter("rating", RATING, perdu.ctx);
+		expect(messagesNotices()).toHaveLength(1);
+		premier.cycle.unload();
+		// Nouvelle instance de widget, même bloc, même panne : pas de seconde notice.
+		const second = monter("rating", RATING, perdu.ctx);
+		expect(messagesNotices()).toHaveLength(1);
+		second.cycle.unload();
+		// La panne cesse : un rendu qui la constate efface l'avertissement.
+		const trouve = creerMonde({ cache: { note: 1 } });
+		monter("rating", RATING, trouve.ctx).cycle.unload();
+		expect(messagesNotices()).toHaveLength(1);
+		// Nouvelle panne : nouvelle notice.
+		monter("rating", RATING, perdu.ctx);
+		expect(messagesNotices()).toEqual([
+			t("donnees.fichierIntrouvable", { note: "Notes/N.md" }),
+			t("donnees.fichierIntrouvable", { note: "Notes/N.md" }),
+		]);
+	});
+
+	it("YAML cassé : une seule notice pour deux rendus, puis une autre après réparation et nouvelle casse", async () => {
+		const casse = creerMonde({ texte: "---\nnote: [cassé\n---\n" });
+		const premier = monter("rating", RATING, casse.ctx);
+		await vider();
+		premier.cycle.unload();
+		const second = monter("rating", RATING, casse.ctx);
+		await vider();
+		second.cycle.unload();
+		expect(messagesNotices()).toEqual([t("donnees.yamlInvalide", { note: "Notes/N.md" })]);
+
+		// Réparé : un rendu qui relit le texte sain efface l'avertissement…
+		const repare = creerMonde({ texte: "---\nnote: 3\n---\n" });
+		monter("rating", RATING, repare.ctx).cycle.unload();
+		await vider();
+		// … et une nouvelle casse est de nouveau signalée.
+		monter("rating", RATING, casse.ctx);
+		await vider();
+		expect(messagesNotices()).toHaveLength(2);
+	});
+
+	it("note qui n'est pas Markdown : une seule notice pour deux rendus", () => {
+		const canvas = creerMonde({ extension: "canvas", sourcePath: "C.canvas", cache: {} });
+		monter("progress", PROGRESS, canvas.ctx).cycle.unload();
+		monter("progress", PROGRESS, canvas.ctx);
+		expect(messagesNotices()).toEqual([t("donnees.noteNonMarkdown", { note: "C.canvas" })]);
+	});
+});
+
+describe("déchargement pendant une écriture", () => {
+	it("le cycle déchargé pendant une écriture : ni écouteur, ni relecture, ni exception à la fin de l'écriture", async () => {
+		const { ctx, cache, fichier, liberer, cachedRead } = creerMonde({ cache: { note: 1 }, ecritureSuspendue: true });
+		const { el, cycle } = monter("rating", RATING, ctx);
+		etoiles(el)[3]?.click();
+		cycle.unload();
+		expect(cache.nombreAbonnes("changed")).toBe(0);
+		cache.getFileCache.mockClear();
+		cache.trigger("changed", fichier, "", {});
+		liberer();
+		await vider();
+		expect(cache.getFileCache).not.toHaveBeenCalled();
+		expect(cachedRead).not.toHaveBeenCalled();
+		expect(el.hasAttribute("aria-busy")).toBe(false);
+	});
+
+	it("écriture en échec après le déchargement : le bloc détaché n'est plus touché", async () => {
+		const { ctx, liberer } = creerMonde({ cache: { note: 2 }, ecritureSuspendue: true, ecritureRejette: new Error("x") });
+		const { el, cycle } = monter("rating", RATING, ctx);
+		etoiles(el)[3]?.click();
+		expect(pleines(el)).toBe(4);
+		cycle.unload();
+		liberer();
+		await vider();
+		expect(pleines(el)).toBe(4);
+	});
+});
+
 describe("rating : relecture après une écriture", () => {
 	it("écho `changed` arrivé APRÈS la résolution de l'écriture : l'affichage ne repasse pas par l'ancienne valeur", async () => {
 		const { ctx, cache } = creerMonde({ cache: { note: 1 }, echoDiffere: true });
@@ -598,6 +767,30 @@ describe("rating : relecture après une écriture", () => {
 		expect(pleines(el)).toBe(4);
 		observer.disconnect();
 		expect(vus.every((n) => n === 4)).toBe(true);
+	});
+
+	it("double clic, écho de la première écriture arrivé pendant la seconde : l'affichage ne repasse jamais par l'ancienne valeur", async () => {
+		// Écritures suspendues (durée réelle d'`processFrontMatter`) et cache ré-indexé après coup.
+		const { ctx, cache, ecritures, liberer } = creerMonde({ cache: { note: 1 }, ecritureSuspendue: true, echoDiffere: true });
+		const { el } = monter("rating", RATING, ctx);
+		const vus: number[] = [];
+		const observer = new MutationObserver(() => vus.push(pleines(el)));
+		observer.observe(el, { subtree: true, attributes: true, childList: true, characterData: true });
+		etoiles(el)[1]?.click();
+		etoiles(el)[3]?.click();
+		liberer();
+		// L'écho de la première écriture (cache = 2) arrive alors que la seconde est en cours.
+		await new Promise((resolve) => setTimeout(resolve, 15));
+		expect(cache.frontmatter).toEqual({ note: 2 });
+		liberer();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		observer.disconnect();
+		expect(ecritures.map((e) => e.note)).toEqual([2, 4]);
+		expect(pleines(el)).toBe(4);
+		// Une fois le dernier clic affiché (4), plus aucune valeur intermédiaire ne réapparaît.
+		const premier = vus.indexOf(4);
+		expect(premier).toBeGreaterThanOrEqual(0);
+		expect(vus.slice(premier).every((n) => n === 4), `valeurs vues : ${vus.join(",")}`).toBe(true);
 	});
 
 	it("`changed` externe arrivé pendant une écriture qui échoue : la valeur réelle est relue ensuite", async () => {
@@ -619,7 +812,7 @@ describe("rating : relecture après une écriture", () => {
 		expect(pleines(el)).toBe(5);
 	});
 
-	it("`changed` externe arrivé pendant une écriture réussie : la valeur réelle l'emporte", async () => {
+	it("`changed` externe arrivé pendant une écriture réussie : pas de relecture, la valeur écrite (sur le frontmatter frais) s'affiche", async () => {
 		const { ctx, cache, fichier, liberer } = creerMonde({ cache: { note: 1 }, ecritureSuspendue: true, echoDiffere: true });
 		const { el } = monter("rating", RATING, ctx);
 		etoiles(el)[1]?.click();

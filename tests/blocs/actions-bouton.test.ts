@@ -480,6 +480,27 @@ describe("clic sur le bouton rendu (jsdom)", () => {
 		await vi.waitFor(() => expect(bouton.disabled).toBe(false));
 	});
 
+	it("le clic appelle preventDefault, même pendant l'exécution (un callout ne bascule pas en source)", async () => {
+		const espions = creerEspions();
+		let terminer: () => void = () => {};
+		espions.openLinkText.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					terminer = resolve;
+				}),
+		);
+		const bouton = rendreBouton([{ type: "open", valeur: "Plan" }], espions);
+		const premier = new MouseEvent("click", { bubbles: true, cancelable: true });
+		bouton.dispatchEvent(premier);
+		expect(premier.defaultPrevented).toBe(true);
+		await vi.waitFor(() => expect(bouton.disabled).toBe(true));
+		const second = new MouseEvent("click", { bubbles: true, cancelable: true });
+		bouton.dispatchEvent(second);
+		expect(second.defaultPrevented).toBe(true);
+		terminer();
+		await vi.waitFor(() => expect(bouton.disabled).toBe(false));
+	});
+
 	it("désactive le bouton pendant l'exécution : un double clic ne rejoue pas les actions", async () => {
 		const espions = creerEspions();
 		let terminer: () => void = () => {};

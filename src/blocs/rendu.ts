@@ -163,7 +163,9 @@ export function accrocherActionsBouton(
 	actions: readonly ActionBouton[],
 	ctx: ContexteRendu,
 ): void {
-	bouton.addEventListener("click", () => {
+	bouton.addEventListener("click", (evenement) => {
+		// Dans un callout, Obsidian bascule en source au clic sauf si l'événement est déjà traité.
+		evenement.preventDefault();
 		if (bouton.disabled) return;
 		bouton.disabled = true;
 		bouton.setAttribute("aria-busy", "true");

@@ -76,7 +76,10 @@ function fichierDuBloc(ctx: ContexteRendu): TFile | null {
 		fichier = null;
 	}
 	if (fichier === null) {
-		avertirUneFois(`introuvable:${chemin}`, t("donnees.fichierIntrouvable", { note: chemin }));
+		// Chemin vide (aperçu, rendu hors d'une note) : pas de « note «  » introuvable ».
+		const message =
+			chemin === "" ? t("donnees.fichierIntrouvableSansChemin") : t("donnees.fichierIntrouvable", { note: chemin });
+		avertirUneFois(`introuvable:${chemin}`, message);
 		return null;
 	}
 	effacerAvertissement(`introuvable:${chemin}`);
@@ -185,8 +188,14 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 		etoile.removeAttribute("aria-hidden");
 		etoile.setAttribute("role", "radio");
 		etoile.setAttribute("aria-label", t("bloc.rating.etoile", { n: rang, max }));
-		etoile.addEventListener("click", () => void choisir(rang));
+		etoile.addEventListener("click", (evenement) => {
+			// Dans un callout, Obsidian bascule en source au clic sauf si l'événement est déjà traité.
+			evenement.preventDefault();
+			void choisir(rang);
+		});
 		etoile.addEventListener("keydown", (evenement) => {
+			// Un raccourci d'Obsidian (Ctrl/Cmd/Alt + touche) doit rester disponible étoile focalisée.
+			if (evenement.ctrlKey || evenement.metaKey || evenement.altKey) return;
 			const cible = (): HTMLElement | undefined => {
 				switch (evenement.key) {
 					case "ArrowRight":
@@ -205,12 +214,15 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 			};
 			if (evenement.key === "Enter" || evenement.key === " ") {
 				evenement.preventDefault();
+				// Obsidian a des raccourcis au niveau du document : une touche traitée ici ne les atteint pas.
+				evenement.stopPropagation();
 				void choisir(rang);
 				return;
 			}
 			const suivante = cible();
 			if (suivante === undefined) return;
 			evenement.preventDefault();
+			evenement.stopPropagation();
 			// Le point d'entrée suit le focus (tabindex itinérant) jusqu'au prochain affichage.
 			for (const autre of etoiles) autre.tabIndex = autre === suivante ? 0 : -1;
 			suivante.focus();
@@ -236,6 +248,7 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 		}
 		etat.enEcriture = true;
 		el.setAttribute("aria-busy", "true");
+		let echec = false;
 		try {
 			let cible: number | null = nouvelle;
 			while (cible !== null) {
@@ -245,6 +258,7 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 					cible = enAttente;
 					enAttente = null;
 				} else {
+					echec = true;
 					enAttente = null;
 					affichee = confirmee;
 					if (vivant()) majEvaluation(el, confirmee, max);
@@ -253,20 +267,22 @@ function brancherEvaluation(el: HTMLElement, propriete: string, max: number, ctx
 			}
 		} catch {
 			// `ecrireProprieteNombre` ne rejette pas ; garde-fou : on revient à la valeur confirmée.
+			echec = true;
 			enAttente = null;
 			affichee = confirmee;
 			if (vivant()) majEvaluation(el, confirmee, max);
 		} finally {
 			etat.enEcriture = false;
 			el.removeAttribute("aria-busy");
-			// Seulement si un `changed` est arrivé pendant l'écriture : relire systématiquement ferait
-			// lire un cache pas encore ré-indexé (l'écho de notre écriture arrive après la résolution de
-			// `processFrontMatter`) et ramènerait brièvement l'ancienne valeur à l'écran. L'écho tardif
-			// d'une écriture réussie déclenche, lui, son propre rafraîchissement.
-			if (etat.aRelire && vivant()) {
-				etat.aRelire = false;
-				void rafraichir().catch(() => {});
-			}
+			// Relecture **seulement après un échec** : un `changed` reçu pendant l'écriture a été mis de
+			// côté, et on revient à la dernière valeur confirmée, peut-être périmée. Après une écriture
+			// réussie, `processFrontMatter` a lu le fichier frais et l'écho de la dernière écriture
+			// arrive de toute façon (son `changed` déclenche son propre rafraîchissement) : relire ici
+			// lirait un cache pas encore ré-indexé (écho d'une écriture précédente) et ferait clignoter
+			// une valeur intermédiaire.
+			const aRelire = etat.aRelire;
+			etat.aRelire = false;
+			if (echec && aRelire && vivant()) void rafraichir().catch(() => {});
 		}
 	}
 }
