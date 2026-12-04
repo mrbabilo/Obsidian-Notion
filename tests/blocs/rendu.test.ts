@@ -16,7 +16,10 @@ function creerContexte(options: {
 } = {}): ContexteRendu {
 	const sourcePath = options.sourcePath ?? "Notes/ma-note.md";
 	const fichier = { path: sourcePath, extension: "md" } as TFile;
+	// Le faux Obsidian hérite de `creerApp()` : le plugin y est chargé (son chargement appelle
+	// `workspace.updateOptions()`).
 	const app = {
+		...creerApp(),
 		vault: {
 			getFileByPath: (chemin: string) => (chemin === sourcePath && !options.sansFichierSource ? fichier : null),
 			getResourcePath: (f: TFile) => `app://local/${encodeURI(f.path)}`,
@@ -27,7 +30,6 @@ function creerContexte(options: {
 			getFirstLinkpathDest: (lien: string) =>
 				(options.fichiers ?? []).includes(lien) ? ({ path: lien } as TFile) : null,
 		},
-		workspace: { updateOptions: () => {} },
 	} as unknown as App;
 	return { app, plugin: {} as NotionFlowPlugin, sourcePath };
 }

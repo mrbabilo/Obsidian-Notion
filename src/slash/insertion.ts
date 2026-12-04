@@ -256,7 +256,10 @@ export interface Position {
 	haut: number;
 }
 
-/** Distance minimale aux bords de la fenêtre, la même en CSS (`.nf-slash`). */
+/**
+ * Distance minimale aux bords de la fenêtre. Elle n'est appliquée que par {@link positionPopover}
+ * (positions écrites en style en ligne) : aucune règle de `styles.css` ne la reprend.
+ */
 export const MARGE_POPOVER = 8;
 /** Écart entre la ligne du caret et la popover. */
 const ECART_ANCRE = 4;

@@ -2,7 +2,7 @@ import { MarkdownRenderChild, Notice, Plugin } from "obsidian";
 import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
-import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab } from "./settings";
+import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import type { Extension } from "@codemirror/state";
 
@@ -105,6 +105,8 @@ export default class NotionFlowPlugin extends Plugin {
 		const enregistres: unknown = await this.loadData();
 		const partiels = typeof enregistres === "object" && enregistres !== null ? enregistres : {};
 		this.settings = { ...DEFAULT_SETTINGS, ...partiels };
+		// Un caractère de menu invalide (ancienne version, data.json édité à la main) : repli sur le défaut.
+		this.settings.caractereMenu = caractereMenuCorrige(this.settings.caractereMenu);
 	}
 
 	async saveSettings(): Promise<void> {

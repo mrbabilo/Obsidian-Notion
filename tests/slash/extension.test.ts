@@ -148,8 +148,21 @@ describe("ouverture — frappes qui n'en sont pas une", () => {
 		expect(menu(sur("abc ").update({ changes: { from: 0, insert: "/" } }).state)).toBeNull();
 		// « a/bc| » : effacer « c » laisse le « / » juste avant le caret, sans l'avoir tapé.
 		expect(menu(sur("a/bc").update({ changes: { from: 2, to: 3 }, userEvent: "input.delete" }).state)).toBeNull();
-		// Collé avec du texte autour : seul le déclencheur seul ouvre.
-		expect(menu(sur("abc ").update({ changes: { from: 4, insert: "/x" }, selection: { anchor: 6 }, userEvent: "input.paste" }).state)).toBeNull();
+	});
+
+	it("le déclencheur inséré par un collage, un dépôt ou une complétion ne rouvre pas le menu : seule une frappe ouvre", () => {
+		// Le « / » collé tel quel juste avant le caret ressemble à une frappe (même position, même caret) :
+		// seule la nature de l'événement les distingue. Règle : `input.type` (la frappe, y compris IME), rien d'autre.
+		const insere = (texte: string, evenement: string): EditorState =>
+			sur("abc ").update({ changes: { from: 4, insert: texte }, selection: { anchor: 4 + texte.length }, userEvent: evenement }).state;
+		for (const evenement of ["input.paste", "input.drop", "input.complete", "input.replace", "delete.backward"]) {
+			expect(menu(insere("/", evenement)), evenement).toBeNull();
+		}
+		// Collé avec du texte autour : encore moins une frappe du déclencheur seul.
+		expect(menu(insere("/x", "input.paste"))).toBeNull();
+		expect(menu(insere("a/", "input.paste"))).toBeNull();
+		// Et une frappe reste une frappe : même position, même caret, le menu s'ouvre.
+		expect(menu(insere("/", "input.type"))).toMatchObject({ de: 4 });
 	});
 
 	it("plusieurs curseurs, ou une sélection qui reste vide de caret : pas d'ouverture", () => {

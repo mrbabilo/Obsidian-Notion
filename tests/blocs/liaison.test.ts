@@ -6,7 +6,7 @@ import { oublierAvertissements } from "../../src/blocs/donnees";
 import { brancherDonnees, noteApresClic } from "../../src/blocs/liaison";
 import { creerElementBloc, rendreBloc } from "../../src/blocs/rendu";
 import type { BlocConfig, ContexteRendu, TypeBloc } from "../../src/blocs/types";
-import { Events, MarkdownRenderChild, creerCycle, enregistrementsDe, messagesNotices, viderNotices } from "../mocks/obsidian";
+import { Events, MarkdownRenderChild, creerApp, creerCycle, enregistrementsDe, messagesNotices, viderNotices } from "../mocks/obsidian";
 
 /** Laisse s'exécuter les promesses et minuteries en attente (lectures et écritures asynchrones). */
 const vider = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -64,11 +64,13 @@ function creerMonde(options: OptionsMonde = {}) {
 		if (options.echoDiffere) setTimeout(publier, 5);
 		else publier();
 	});
+	// Le faux Obsidian hérite de `creerApp()` : le plugin y est chargé, et son chargement appelle
+	// `workspace.updateOptions()` (reconstruction des éditeurs après enregistrement des extensions).
 	const app = {
+		...creerApp(),
 		vault: { getFileByPath: (c: string) => (c === sourcePath && !options.sansFichier ? fichier : null), cachedRead },
 		metadataCache: cache,
 		fileManager: { processFrontMatter },
-		workspace: { updateOptions: () => {} },
 	} as unknown as App;
 	const ctx: ContexteRendu = { app, plugin: {} as NotionFlowPlugin, sourcePath };
 	return {

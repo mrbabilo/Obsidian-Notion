@@ -4,9 +4,9 @@
  * ── État ──────────────────────────────────────────────────────────────────────────────────────
  * Le menu est un état de l'éditeur ({@link CHAMP_MENU}), pas une variable du plugin de vue : il se
  * déduit de chaque transaction, ce qui le rend pur, rejouable et testable sans DOM.
- *  - **ouverture** : le déclencheur (réglé, `/` par défaut) vient d'être inséré juste avant le caret,
- *    curseur unique, et la position est autorisée par la whitelist (une lecture du document, à
- *    l'ouverture seulement) ;
+ *  - **ouverture** : le déclencheur (réglé, `/` par défaut) vient d'être **frappé** juste avant le caret
+ *    (une saisie `input.type`, jamais un collage), curseur unique, et la position est autorisée par la
+ *    whitelist (une lecture du document, à l'ouverture seulement) ;
  *  - **suivi** : à chaque frappe, la saisie est tout ce qui suit le déclencheur jusqu'au caret ;
  *    le filtre (tolérance de deux saisies sans résultat) dit s'il faut fermer ; le caret qui revient
  *    avant le déclencheur, change de ligne ou devient une sélection ferme aussi ;
@@ -88,9 +88,16 @@ function typeDuBloc(etat: EditorState, pos: number): TypeCourant | null {
 	return typeCourant(adapterArbre(etat)(pos), etat.doc.lineAt(pos).text);
 }
 
-/** Le déclencheur vient-il d'être inséré par cette transaction, curseur unique juste après lui ? */
+/**
+ * Le déclencheur vient-il d'être **frappé** par cette transaction, curseur unique juste après lui ?
+ *
+ * Seule une frappe ouvre le menu (`input.type`, celui que CodeMirror pose sur le texte saisi, y compris
+ * en composition IME — et qu'Obsidian pose aussi sur ses propres insertions, comme le retour à la
+ * ligne). Un collage, un dépôt ou une complétion du déclencheur tel quel ne l'ouvre pas : même
+ * position, même caret qu'une frappe, mais l'utilisateur n'a pas demandé le menu.
+ */
 function declencheurSaisi(tr: Transaction, declencheur: string): number | null {
-	if (!tr.docChanged || declencheur === "" || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return null;
+	if (!tr.docChanged || declencheur === "" || !tr.isUserEvent("input.type")) return null;
 	const { main, ranges } = tr.newSelection;
 	if (ranges.length !== 1 || !main.empty) return null;
 	const tete = main.head;

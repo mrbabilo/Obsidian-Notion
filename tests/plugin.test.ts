@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { EditorState } from "@codemirror/state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, MarkdownPostProcessorContext, PluginManifest } from "obsidian";
 import NotionFlowPlugin from "../src/main";
@@ -6,6 +7,7 @@ import { rendreBloc } from "../src/blocs/rendu";
 import { TYPES_BLOC } from "../src/blocs/types";
 import { DEFAULT_SETTINGS } from "../src/settings";
 import { t } from "../src/i18n";
+import { FACET_REGLAGES, type ReglagesMenuSlash } from "../src/slash/extension";
 import { controlesReglages, creerApp, enregistrementsDe, messagesNotices, viderNotices } from "./mocks/obsidian";
 
 // Même comportement que le vrai `rendreBloc`, mais observable : un gestionnaire neutralisé ne doit pas l'appeler.
@@ -43,6 +45,13 @@ describe("NotionFlowPlugin", () => {
 		await plugin.saveData({ caractereMenu: "!" });
 		await plugin.onload();
 		expect(plugin.settings).toEqual({ ...DEFAULT_SETTINGS, caractereMenu: "!" });
+	});
+
+	it("un caractère de menu invalide dans data.json est corrigé au chargement (sinon le menu ne s'ouvrirait jamais)", async () => {
+		const plugin = creerPlugin();
+		await plugin.saveData({ caractereMenu: "ab" });
+		await plugin.onload();
+		expect(plugin.settings.caractereMenu).toBe("/");
 	});
 
 	it("tolère un data.json qui n'est pas un objet", async () => {
@@ -91,6 +100,19 @@ describe("NotionFlowPlugin", () => {
 		plugin.reconfigurerMenuSlash();
 		expect(enregistrementsDe(plugin).extensions).toHaveLength(1);
 	});
+
+	it("le réglage du caractère atteint la facet de l'extension enregistrée, y compris après reconfiguration", async () => {
+		const { plugin } = creerPluginAvecMenu();
+		await plugin.saveData({ caractereMenu: "!" });
+		await plugin.onload();
+		// Ce qu'un éditeur voit réellement : la facet lue dans un état muni du tableau enregistré.
+		const facetDe = (): ReglagesMenuSlash => EditorState.create({ extensions: enregistrementsDe(plugin).extensions }).facet(FACET_REGLAGES);
+		expect(facetDe()).toEqual({ declencheur: "!", placeholder: true });
+		plugin.settings.caractereMenu = ";";
+		plugin.settings.placeholderMenu = false;
+		plugin.reconfigurerMenuSlash();
+		expect(facetDe()).toEqual({ declencheur: ";", placeholder: false });
+	});
 });
 
 describe("onglet de réglages", () => {
@@ -123,6 +145,29 @@ describe("onglet de réglages", () => {
 		expect(await plugin.loadData()).toMatchObject({ caractereMenu: "!", placeholderMenu: false });
 		await texte!.declencher("");
 		expect(plugin.settings.caractereMenu).toBe("/");
+	});
+
+	it("un caractère de menu invalide retombe sur « / » ; un caractère valide, même non latin, est conservé", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		const [texte] = controlesReglages.get(onglet.containerEl)!;
+		// Plusieurs caractères, lettre, accentué, chiffre, espace : le menu ne s'ouvrirait pas à la frappe.
+		for (const invalide of ["ab", "!!", "a", "é", "7", " ", "\t"]) {
+			await texte!.declencher(invalide);
+			expect(plugin.settings.caractereMenu, JSON.stringify(invalide)).toBe("/");
+		}
+		await texte!.declencher(";");
+		expect(plugin.settings.caractereMenu).toBe(";");
+		await texte!.declencher("→");
+		expect(plugin.settings.caractereMenu).toBe("→");
+		// La règle appliquée est celle que promet la description du réglage (cohérence i18n).
+		const description = t("reglages.caractereMenu.desc");
+		expect(description).toContain("Un seul caractère");
+		expect(description).toContain("ni lettre");
+		expect(description).toContain("ni chiffre");
+		expect(description).toContain("espace");
 	});
 });
 

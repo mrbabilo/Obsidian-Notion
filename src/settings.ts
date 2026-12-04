@@ -23,6 +23,22 @@ export const DEFAULT_SETTINGS: NotionFlowSettings = {
 	panneauProprietesReplie: false,
 };
 
+/**
+ * Le réglage « caractère du menu » est-il valide ? Un seul caractère (un point de code Unicode),
+ * ni lettre, ni chiffre, ni blanc — exactement la règle que promet sa description. Une valeur qui
+ * n'est pas une chaîne (data.json édité à la main) est invalide. Un réglage invalide ne casserait
+ * rien, mais le menu ne s'ouvrirait plus jamais à la frappe : d'où le repli ci-dessous.
+ */
+export function caractereMenuValide(valeur: unknown): valeur is string {
+	if (typeof valeur !== "string") return false;
+	return [...valeur].length === 1 && !/[\p{L}\p{N}\s]/u.test(valeur);
+}
+
+/** Le caractère de menu à conserver : la valeur si elle est valide, le caractère par défaut sinon. */
+export function caractereMenuCorrige(valeur: unknown): string {
+	return caractereMenuValide(valeur) ? valeur : DEFAULT_SETTINGS.caractereMenu;
+}
+
 /** Clés booléennes des réglages, pour construire l'onglet sans répétition. */
 type CleBooleenne = {
 	[K in keyof NotionFlowSettings]: NotionFlowSettings[K] extends boolean ? K : never;
@@ -58,8 +74,8 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 			.setDesc(t("reglages.caractereMenu.desc"))
 			.addText((texte) =>
 				texte.setValue(this.plugin.settings.caractereMenu).onChange(async (valeur) => {
-					// Un caractère vide ne déclencherait rien : retour à la valeur par défaut.
-					this.plugin.settings.caractereMenu = valeur === "" ? DEFAULT_SETTINGS.caractereMenu : valeur;
+					// Invalide (vide, plusieurs caractères, lettre, chiffre, espace) : retour à la valeur par défaut.
+					this.plugin.settings.caractereMenu = caractereMenuCorrige(valeur);
 					await this.plugin.saveSettings();
 					this.plugin.reconfigurerMenuSlash();
 				}),

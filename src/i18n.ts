@@ -6,7 +6,7 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"menu.titre": "Insérer un bloc",
 	"reglages.titre": "Notion Flow",
 	"reglages.caractereMenu.nom": "Caractère du menu",
-	"reglages.caractereMenu.desc": "Le caractère qui ouvre le menu d'insertion, dans tout bloc de texte. Un seul caractère, ni lettre ni chiffre.",
+	"reglages.caractereMenu.desc": "Le caractère qui ouvre le menu d'insertion, dans tout bloc de texte. Un seul caractère, ni lettre, ni chiffre, ni espace (sinon « / »).",
 	"reglages.placeholderMenu.nom": "Indication sur la ligne vide",
 	"reglages.placeholderMenu.desc": "Affiche un rappel discret pour ouvrir le menu sur une ligne vide.",
 	"reglages.poigneesActivees.nom": "Poignées de blocs",
