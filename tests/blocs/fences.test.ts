@@ -94,6 +94,44 @@ describe("detecterFences — langage et marqueurs", () => {
 	});
 });
 
+describe("detecterFences — langage aligné sur Obsidian", () => {
+	// Obsidian lit le langage avec « blancs, puis [\\w/+#-]*, puis tout sauf un backtick » : le mot
+	// s'arrête au premier caractère hors de cette classe, le reste de la ligne est ignoré.
+	it("le langage s'arrête au premier caractère hors [\\w/+#-] (accolade, virgule, deux-points)", () => {
+		for (const ouverture of ["```button{x}", "```button {x}", "```button,x", "```button:", "```button.x", "```button;a=b"]) {
+			const trouves = detecterFences(`${ouverture}\nlabel: x\n\`\`\``, ["button"]);
+			expect(trouves, ouverture).toHaveLength(1);
+			expect(trouves[0]?.langage, ouverture).toBe("button");
+		}
+	});
+
+	it("un caractère de langage valide mais différent n'est pas le langage demandé", () => {
+		expect(detecterFences("```button-2\nx\n```", ["button"])).toEqual([]);
+		expect(detecterFences("```button/x\nx\n```", ["button"])).toEqual([]);
+		expect(detecterFences("```button#a\nx\n```", ["button"])).toEqual([]);
+		expect(detecterFences("```{button}\nx\n```", ["button"])).toEqual([]);
+	});
+
+	it("une fence ~~~ dont l'info-string contient un backtick reste une fence (elle avale son contenu) mais n'est pas rendue", () => {
+		// CommonMark l'accepte ; l'expression d'Obsidian refuse tout backtick après le langage : langage vide.
+		const doc = "~~~button `x`\nlabel: a\n~~~\n\n```button\nlabel: b\n```\n";
+		const trouves = detecterFences(doc, ["button"]);
+		expect(trouves).toHaveLength(1);
+		expect(trouves[0]?.contenu).toBe("label: b");
+		// Sans backtick, la même fence ~~~ est détectée.
+		expect(detecterFences("~~~button x\nlabel: a\n~~~", ["button"])).toHaveLength(1);
+	});
+
+	it("renvoie le langage normalisé, tel qu'écrit, et si la casse permet le rendu natif", () => {
+		const doc = "```button\na: 1\n```\n\n```Button\nb: 2\n```\n\n``` CARD\nc: 3\n```\n";
+		const trouves = detecterFences(doc, TYPES_BLOC);
+		expect(trouves.map((f) => f.langage)).toEqual(["button", "button", "card"]);
+		expect(trouves.map((f) => f.langageBrut)).toEqual(["button", "Button", "CARD"]);
+		// Obsidian compare le langage avec la casse exacte (```Button n'est pas rendu).
+		expect(trouves.map((f) => f.casseExacte)).toEqual([true, false, false]);
+	});
+});
+
 describe("detecterFences — fence non fermée", () => {
 	it("va jusqu'à la fin du document avec fermee: false", () => {
 		const doc = "texte\n\n```button\nlabel: x\nurl: y";
@@ -229,6 +267,56 @@ describe("detecterFences — conteneurs (callout, citation, liste)", () => {
 	});
 });
 
+describe("detecterFences — comportements épinglés", () => {
+	it("une fermeture plus longue que l'ouverture ferme la fence", () => {
+		const doc = "```button\nlabel: x\n`````\nsuite";
+		const trouves = detecterFences(doc, ["button"]);
+		expect(trouves[0]).toMatchObject({ fermee: true, contenu: "label: x", ligneFin: 2 });
+		expect(doc.slice(trouves[0]?.de, trouves[0]?.a)).toBe("```button\nlabel: x\n`````");
+	});
+
+	it("une ligne `> ```` dans une fence de niveau 0 ne la ferme pas (autre niveau de citation)", () => {
+		const doc = "```button\n> ```\nlabel: x\n```";
+		const trouves = detecterFences(doc, ["button"]);
+		expect(trouves[0]?.contenu).toBe("> ```\nlabel: x");
+		expect(trouves[0]?.fermee).toBe(true);
+	});
+
+	it("une fence de callout n'est pas fermée par une fermeture de niveau 0 (la citation s'arrête avant)", () => {
+		const doc = "> ```button\n> label: x\n```\nsuite";
+		const trouves = detecterFences(doc, ["button"]);
+		expect(trouves[0]).toMatchObject({ fermee: false, contenu: "label: x", ligneFin: 1 });
+	});
+
+	it("fence non fermée en CRLF : positions sans \\r final, ni saut de ligne final", () => {
+		const doc = "```button\r\nlabel: x\r\n";
+		const trouves = detecterFences(doc, ["button"]);
+		expect(trouves[0]).toMatchObject({ fermee: false, de: 0, a: 19, ligneDebut: 0, ligneFin: 1, contenu: "label: x" });
+		expect(doc.slice(0, trouves[0]?.a)).toBe("```button\r\nlabel: x");
+		const sansFinDeLigne = "a\r\n```card\r\ntitre: T";
+		const autre = detecterFences(sansFinDeLigne, ["card"]);
+		expect(autre[0]).toMatchObject({ fermee: false, de: 3, a: sansFinDeLigne.length, ligneDebut: 1, ligneFin: 2 });
+	});
+
+	// Limite documentée : un bloc de code indenté de 4 espaces n'est pas distingué d'une fence.
+	it("limite : une fence indentée de 4 espaces est détectée (Obsidian ne la rendrait pas)", () => {
+		const doc = "    ```button\n    label: x\n    ```";
+		const trouves = detecterFences(doc, ["button"]);
+		expect(trouves).toHaveLength(1);
+		expect(trouves[0]).toMatchObject({ fermee: true, contenu: "label: x" });
+	});
+
+	// Limite documentée : le conteneur de liste n'est pas suivi d'une ligne à l'autre. La ligne
+	// `- ```card` (marqueur de liste) n'est jamais une fermeture ; la fence de la liste n'est fermée
+	// que par la fermeture de la suivante, qui avale donc le bloc `card`.
+	it("limite : une fence de liste non fermée avale la suivante", () => {
+		const doc = "- ```button\n  a: 1\n- ```card\n  b: 1\n  ```\n";
+		const trouves = detecterFences(doc, ["button", "card"]);
+		expect(trouves.map((f) => f.langage)).toEqual(["button"]);
+		expect(trouves[0]).toMatchObject({ fermee: true, ligneDebut: 0, ligneFin: 4, contenu: "a: 1\n- ```card\nb: 1" });
+	});
+});
+
 describe("detecterFences — fins de ligne et robustesse", () => {
 	it("CRLF : positions absolues dans le document brut, contenu sans \\r", () => {
 		const doc = "# T\r\n\r\n```button\r\nlabel: Go\r\nurl: x\r\n```\r\nfin\r\n";
@@ -285,5 +373,20 @@ describe("detecterFences — fins de ligne et robustesse", () => {
 		const duree = performance.now() - debut;
 		expect(trouves.length).toBeGreaterThan(9_000);
 		expect(duree).toBeLessThan(100);
+	});
+
+	it("reste linéaire avec 75 000 fences courtes puis une fence non fermée géante (borne large : 250 ms)", () => {
+		const courtes = "```label\ntexte: A\n```\n".repeat(75_000);
+		const geante = "```button\n" + "label: ligne de contenu assez longue\n".repeat(60_000);
+		const doc = courtes + geante;
+		expect(doc.length).toBeGreaterThan(3_000_000);
+		const debut = performance.now();
+		const trouves = detecterFences(doc, TYPES_BLOC);
+		const duree = performance.now() - debut;
+		expect(trouves).toHaveLength(75_001);
+		const derniere = trouves[trouves.length - 1];
+		expect(derniere?.fermee).toBe(false);
+		expect(derniere?.contenu.split("\n")).toHaveLength(60_000);
+		expect(duree).toBeLessThan(250);
 	});
 });

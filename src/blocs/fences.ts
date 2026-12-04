@@ -15,7 +15,13 @@ import { TYPES_BLOC } from "./types";
  *   même niveau de citation ; une fence plus longue peut donc en contenir une plus courte ;
  * - une fence non fermée court jusqu'à la fin du document, ou jusqu'à la sortie de la citation
  *   (ligne sans `>` dans un callout) ;
- * - le langage est le premier mot de l'info-string, comparé sans tenir compte de la casse.
+ * - le langage est lu comme le fait Obsidian (live preview) : blancs, puis des caractères de la classe
+ *   `[\w/+#-]`, le reste de la ligne étant ignoré (```button{x}, ```button,x → « button ») ;
+ *   Obsidian refuse tout backtick après le langage, même pour une fence `~~~` : une telle fence
+ *   `~~~` est bien une fence (elle avale son contenu) mais son langage est vide, donc non rendue ;
+ * - **la casse** : Obsidian compare le langage avec la casse exacte (```Button n'est PAS rendu).
+ *   `langage` est normalisé en minuscules pour la comparaison avec `langages`, `langageBrut` garde
+ *   l'écriture d'origine et `casseExacte` dit si Obsidian rendra ce bloc (langage déjà en minuscules).
  *
  * Limites assumées : on ne distingue pas un bloc de code indenté (4 espaces) d'une fence, et un
  * conteneur de liste n'est pas suivi d'une ligne à l'autre (seule l'indentation compte). Un faux
@@ -28,6 +34,13 @@ import { TYPES_BLOC } from "./types";
 export interface FenceBloc {
 	/** Langage normalisé en minuscules (```Button → « button »). */
 	langage: string;
+	/** Langage tel qu'écrit dans la fence (```Button → « Button »). */
+	langageBrut: string;
+	/**
+	 * Vrai si le langage est écrit exactement comme la clé du registre d'Obsidian (minuscules) :
+	 * seul un bloc à casse exacte est rendu nativement. Faux pour ```Button (détecté, non rendu).
+	 */
+	casseExacte: boolean;
 	/** Début de la ligne d'ouverture (inclut le préfixe `>` ou le marqueur de liste éventuel). */
 	de: number;
 	/** Fin de la dernière ligne du bloc, saut de ligne exclu (fermeture ou, si non fermée, dernier contenu). */
@@ -57,6 +70,7 @@ interface FenceOuverte {
 	citations: number;
 	indentation: number;
 	langage: string;
+	langageBrut: string;
 	demandee: boolean;
 	de: number;
 	ligneDebut: number;
@@ -131,15 +145,32 @@ function longueurSerie(doc: string, debut: number, fin: number, caractere: numbe
 	return i - debut;
 }
 
-/** Premier mot d'une info-string (après les blancs initiaux), en minuscules ; contient-elle un backtick ? */
+/** Caractères du langage selon Obsidian : lettres, chiffres, `_`, `/`, `+`, `#`, `-`. */
+function estCaractereLangage(code: number): boolean {
+	return (
+		(code >= 48 && code <= 57) ||
+		(code >= 65 && code <= 90) ||
+		(code >= 97 && code <= 122) ||
+		code === 95 ||
+		code === 47 ||
+		code === 43 ||
+		code === 35 ||
+		code === MOINS
+	);
+}
+
+/**
+ * Langage d'une info-string (blancs, puis caractères de langage ; le reste est ignoré) et présence
+ * d'un backtick n'importe où dans l'info-string.
+ */
 function lireInfo(doc: string, debut: number, fin: number): { langage: string; backtick: boolean } {
 	let i = debut;
 	while (i < fin && estBlanc(doc.charCodeAt(i))) i++;
 	const debutMot = i;
-	while (i < fin && !estBlanc(doc.charCodeAt(i))) i++;
-	const langage = doc.slice(debutMot, i).toLowerCase();
+	while (i < fin && estCaractereLangage(doc.charCodeAt(i))) i++;
+	const langage = doc.slice(debutMot, i);
 	let backtick = false;
-	for (let j = debutMot; j < fin; j++) {
+	for (let j = i; j < fin; j++) {
 		if (doc.charCodeAt(j) === BACKTICK) {
 			backtick = true;
 			break;
@@ -189,6 +220,8 @@ export function detecterFences(doc: string, langages: readonly string[] = TYPES_
 		if (ouverte.demandee) {
 			resultat.push({
 				langage: ouverte.langage,
+				langageBrut: ouverte.langageBrut,
+				casseExacte: ouverte.langageBrut === ouverte.langage,
 				de: ouverte.de,
 				a,
 				ligneDebut: ouverte.ligneDebut,
@@ -216,13 +249,17 @@ export function detecterFences(doc: string, langages: readonly string[] = TYPES_
 				if (longueur >= 3) {
 					const info = lireInfo(doc, prefixe.debut + longueur, fin);
 					if (!(caractere === BACKTICK && info.backtick)) {
+						// Un backtick après le langage (fence `~~~` seulement ici) : fence valide, mais
+						// l'expression d'Obsidian ne reconnaît alors aucun langage → jamais rendue.
+						const langageBrut = info.backtick ? "" : info.langage;
 						ouverte = {
 							caractere,
 							longueur,
 							citations: prefixe.citations,
 							indentation: prefixe.indentation,
-							langage: info.langage,
-							demandee: demandes.has(info.langage),
+							langage: langageBrut.toLowerCase(),
+							langageBrut,
+							demandee: langageBrut !== "" && demandes.has(langageBrut.toLowerCase()),
 							de: position,
 							ligneDebut: numero,
 							derniereFin: fin,
