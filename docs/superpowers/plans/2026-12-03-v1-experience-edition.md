@@ -25,7 +25,7 @@
 ## Focus de relecture
 
 1. **YAML invalide dans un fence ```button** → jamais d'exception ni de corruption : carte d'erreur. Épinglé tâche 2.
-2. **Saisie accentuée** (« eta » → « étiquette ») → comparaison sans accents. Épinglé tâche 7.
+2. **Saisie accentuée** (« eti » → « étiquette ») → comparaison sans accents. Épinglé tâche 7.
 3. **Drag d'un bloc contenant une fence ou un tableau** → bloc entier, voisins intacts. Épinglé tâche 10.
 4. **Bloc évaluation, note sans frontmatter** → propriété créée proprement. Épinglé tâche 5 (logique) **+ tâche 18, step 4** (vérification de l'API réelle).
 5. **Menu slash dans un code block** → refuse (whitelist récursive). Épinglé tâche 8a.
@@ -154,7 +154,7 @@
 **Interfaces :**
 - Produit : `filtrerItems(items: ItemMenu[], saisie: string): {visibles: ItemMenu[], fermer: boolean}` — sous-chaîne **sans accents** sur label + mots-clés ; **score de classement** (décision design I3, inspiré AFFiNE : match au début > au milieu, mot exact > sous-chaîne — réimplémentation originale, pas de copie du code AFFiNE) quand `saisie` non vide ; auto-fermeture : `saisie.length > longueurMaxMotsCles + 2` avec compteur de tolérance (portage **MPL-2.0** de `selection_menu_widget.dart`, dépôt appflowy-editor, l. 326-355 — origine citée dans NOTICE-MPL.md).
 
-- [ ] **Step 1 : tests** — sous-chaîne sans accents (« eta » → étiquette) ; **ordre par score** (préfixe avant milieu) ; auto-fermeture au dépassement ; tolérance d'une frappe ; saisie vide → tout, non-fermé.
+- [ ] **Step 1 : tests** — sous-chaîne sans accents (« eti » → étiquette) ; **ordre par score** (préfixe avant milieu) ; auto-fermeture au dépassement ; tolérance d'une frappe ; saisie vide → tout, non-fermé.
 - [ ] **Step 2 : run** — FAIL.
 - [ ] **Step 3 : implémenter** `filtre.ts` (en-tête MPL + NOTICE).
 - [ ] **Step 4 : run** — PASS.
@@ -181,7 +181,7 @@
 - Consomme : `filtrerItems` (7), `blocAutorisé` + adaptateur (8a), `settings`.
 - Produit : extension CM6 — au déclencheur configuré : **popover DOM custom positionnée via `coordsAtPos`** (l'option `Menu` d'Obsidian est écartée : pas de filtrage en direct — relecture I8) ; filtrage à chaque frappe, ↑/↓ **circulaires**, Entrée exécute + **efface la saisie `/xxx`**, Échap ferme ; placeholder si réglé ; **état filtré fusionne insertion et « transformer en »** (type courant coché, sous-libellés de catégorie — étude UI Notion) ; **raccourci markdown affiché à droite de chaque item** ; **région vivante ARIA** (« Menu de commandes… Entrée pour sélectionner, Échap pour fermer ») ; **pied « Fermer le menu — esc »**.
 
-- [ ] **Step 1 : vérification manuelle scriptée** — ouvre dans paragraphe, pas dans code block ; « eta » → étiquette, ordre par score ; Entrée insère et nettoie ; Échap ; clic hors menu ferme.
+- [ ] **Step 1 : vérification manuelle scriptée** — ouvre dans paragraphe, pas dans code block ; « eti » → étiquette, ordre par score ; Entrée insère et nettoie ; Échap ; clic hors menu ferme.
 - [ ] **Step 2 : run + build** — PASS.
 - [ ] **Step 3 : commit** — `feat: popover du menu slash (filtrage direct, clavier circulaire)`
 
@@ -318,4 +318,4 @@
 - [ ] **Step 2 : `npx vitest run` + build** — tout PASS ; **`test -f LICENSE`** (relecture B1) ; NOTICE-MPL à jour.
 - [ ] **Step 3 : critère de fluidité mesurable** (relecture I5) — note de **10 000 lignes avec 50 blocs stylés** : frappe sans dégradation perceptible ; widgets avec `eq()` correct ; decorations recalculées sur les seules plages concernées ; caret jamais perdu dans les overlays.
 - [ ] **Step 4 : conflits scriptés sur le coffre réel** (relecture I9) — coexistence avec editing-toolbar (deux toolbars ?), Dataview (inline), Templater (réécriture pendant widget), Kanban, Iconize, Pixel Banner ; **make.md désactivé** dans le coffre de test (double processeur ```button) ; vérifier aussi la création de propriété par processFrontMatter sur note sans frontmatter (I7).
-- [ ] **Step 5 : commit + tag** — `feat: v1 complète` + `git tag v0.1.0` + release GitHub (`main.js`, `manifest.json`, `styles.css` — installable via BRAT). **`versions.json` à ajouter seulement à la soumission officielle (v2).**
+- [ ] **Step 5 : commit + tag** — `feat: v1 complète` + `git tag v0.1.0` + release GitHub (`main.js`, `manifest.json`, `styles.css` — installable via BRAT) ; **joindre `NOTICE-MPL.md` et `LICENSE` aux assets de release** et **vérifier que `main.js` contient la notice MPL** (`grep -c "Mozilla Public License" main.js` ≥ 1 après `npm run build` ; MPL §3.2 : le source de la forme exécutable doit être indiqué). **`versions.json` à ajouter seulement à la soumission officielle (v2).**

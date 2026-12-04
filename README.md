@@ -32,6 +32,6 @@ Plugin Obsidian « façon Notion » : édition fluide (menu slash riche, poigné
 
 ### Codes repris
 
-- AFFiNE (front) : MIT — attribution dans ce README.
+- AFFiNE (front) : MIT — idée de classement des résultats seulement, **aucun code repris**.
 - appflowy-editor : dual AGPL-3.0 / MPL-2.0 — fichiers repris **sous MPL-2.0**, en-têtes conservés, modifications publiées.
 - Cœur AppFlowy (AGPL-3.0) et make.md (tous droits réservés) : **aucun code repris**, idées et mécaniques seulement.

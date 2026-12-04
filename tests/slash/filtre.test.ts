@@ -19,6 +19,14 @@ describe("normaliser", () => {
 		expect(normaliser("  ÉtiQuette à Œuf  ")).toBe("etiquette a oeuf");
 	});
 
+	it("traite pareil les formes composée (NFC) et décomposée (NFD) d'un même texte", () => {
+		const nfc = "\u00c9tiquette"; // É précomposé
+		const nfd = "E\u0301tiquette"; // E + accent aigu combinant
+		expect(nfc).not.toBe(nfd);
+		expect(normaliser(nfc)).toBe("etiquette");
+		expect(normaliser(nfd)).toBe("etiquette");
+	});
+
 	it("ne lève pas sur du texte inhabituel", () => {
 		expect(() => normaliser("😀\u0000́ ")).not.toThrow();
 		expect(normaliser("")).toBe("");
@@ -43,6 +51,18 @@ describe("filtrerItems — sous-chaîne sans accents", () => {
 	it("les mots-clés comptent autant que le label", () => {
 		expect(ids(filtrerItems(CATALOGUE, "badge").visibles)).toEqual(["Étiquette"]);
 		expect(ids(filtrerItems(CATALOGUE, "head").visibles)).toEqual(["Titre 1"]);
+	});
+
+	it("« éti » (NFC ou NFD) trouve « Étiquette » (NFC ou NFD), dans les quatre combinaisons", () => {
+		const formes = { nfc: (s: string) => s.normalize("NFC"), nfd: (s: string) => s.normalize("NFD") };
+		for (const [formeLabel, versLabel] of Object.entries(formes)) {
+			for (const [formeSaisie, versSaisie] of Object.entries(formes)) {
+				const cible = item(versLabel("Étiquette"), [versLabel("badge")], "cible");
+				const resultat = filtrerItems([cible], versSaisie("éti"));
+				expect(ids(resultat.visibles), `label ${formeLabel}, saisie ${formeSaisie}`).toEqual(["cible"]);
+			}
+		}
+		expect(formes.nfc("é")).not.toBe(formes.nfd("é"));
 	});
 
 	it("les accents des mots-clés sont ignorés eux aussi", () => {
@@ -118,7 +138,7 @@ describe("filtrerItems — classement par score", () => {
 		expect(ids(filtrerItems([b, a, c], "liste").visibles)).toEqual(["Liste", "Ma liste", "Mégaliste"]);
 	});
 
-	it("à score égal, l'ordre du catalogue est conservé (tri stable)", () => {
+	it("à score égal, les items gardent l'ordre du catalogue", () => {
 		const items = ["Bloc E", "Bloc B", "Bloc D", "Bloc A", "Bloc C"].map((nom) => item(nom, [], nom));
 		expect(ids(filtrerItems(items, "bloc").visibles)).toEqual(["Bloc E", "Bloc B", "Bloc D", "Bloc A", "Bloc C"]);
 		const milieux = ["x-b", "x-a", "x-c"].map((nom) => item(`z${nom}`, [], nom));
@@ -165,7 +185,7 @@ describe("filtrerItems — auto-fermeture (portage MPL)", () => {
 });
 
 describe("filtrerAvecEtat / creerFiltre — compteur de tolérance (portage MPL)", () => {
-	it("tolère deux frappes sans résultat avant de fermer (« q », « qz » ouvertes, « qzx » ferme)", () => {
+	it("tolère deux frappes sans résultat avant de fermer (« q », « qz », « qzx » restent ouvertes, « qzxw » ferme)", () => {
 		const filtre = creerFiltre(CATALOGUE);
 		expect(filtre.filtrer("q").fermer).toBe(false); // « quote » correspond
 		expect(filtre.filtrer("qz").fermer).toBe(false); // plus rien, 1re frappe tolérée

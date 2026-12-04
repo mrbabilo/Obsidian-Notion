@@ -1,12 +1,25 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/*!
+ * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  *
+ * Source code of this file (Notion Flow, Obsidian plugin) / code source disponible :
+ * https://github.com/mrbabilo/Obsidian-Notion (src/slash/filtre.ts, NOTICE-MPL.md).
+ *
+ * TypeScript port of an algorithm from appflowy-editor (selection_menu_widget.dart),
+ * (c) AppFlowy-IO, modified: https://github.com/AppFlowy-IO/appflowy-editor/blob/main/lib/src/editor/selection_menu/selection_menu_widget.dart
+ */
+
+/*
  * Portage TypeScript d'un algorithme de appflowy-editor
  * (lib/src/editor/selection_menu/selection_menu_widget.dart, setter `keyword`,
  * https://github.com/AppFlowy-IO/appflowy-editor), © AppFlowy-IO, modifié.
  * Fichier repris sous la licence MPL-2.0 (appflowy-editor est publié sous double licence
  * AGPL-3.0 ou MPL-2.0). Origine précise, liste des modifications : NOTICE-MPL.md.
+ *
+ * Le premier commentaire de ce fichier commence par « /*! » : esbuild conserve alors la notice dans
+ * `main.js` minifié (`legalComments: "inline"`, vérifié par tests/licences.test.ts). Ne pas le
+ * transformer en commentaire ordinaire.
  *
  * Ce qui est repris de l'original (la logique, pas la syntaxe) :
  *  - le filtrage par sous-chaîne : un item reste visible si l'un de ses mots (nom + mots-clés) contient la saisie ;
@@ -105,8 +118,8 @@ function evaluer<T extends ItemMenu>(items: readonly T[], saisie: string): Evalu
 	if (saisie === "") return { visibles: [...items], longueurMax: 0 };
 
 	let longueurMax = 0;
-	const retenus: { item: T; rang: number; position: number }[] = [];
-	items.forEach((item, position) => {
+	const retenus: { item: T; rang: number }[] = [];
+	for (const item of items) {
 		let meilleur: number | null = null;
 		const textes: [string, boolean][] = [[normaliser(item.label), true]];
 		for (const motCle of item.motsCles ?? []) textes.push([normaliser(motCle), false]);
@@ -116,11 +129,11 @@ function evaluer<T extends ItemMenu>(items: readonly T[], saisie: string): Evalu
 			longueurMax = Math.max(longueurMax, texte.length);
 			if (meilleur === null || rang < meilleur) meilleur = rang;
 		}
-		if (meilleur !== null) retenus.push({ item, rang: meilleur, position });
-	});
+		if (meilleur !== null) retenus.push({ item, rang: meilleur });
+	}
 
-	// Tri explicitement stable : à rang égal, l'ordre du catalogue.
-	retenus.sort((a, b) => a.rang - b.rang || a.position - b.position);
+	// À rang égal, l'ordre du catalogue : `Array.prototype.sort` est stable (garanti depuis ES2019, cible ES2021).
+	retenus.sort((a, b) => a.rang - b.rang);
 	return { visibles: retenus.map((r) => r.item), longueurMax };
 }
 
@@ -170,7 +183,16 @@ export interface Filtre<T extends ItemMenu = ItemMenu> {
 	reinitialiser(): void;
 }
 
-/** Enveloppe de {@link filtrerAvecEtat} : le compteur est gardé en fermeture, un filtre par menu ouvert. */
+/**
+ * Enveloppe de {@link filtrerAvecEtat} : le compteur est gardé en fermeture, un filtre par menu ouvert.
+ *
+ * **Retour arrière déduit** : le filtre ne voit que la saisie entière, pas les touches. Toute saisie
+ * plus courte que la précédente (longueur normalisée) est traitée comme un retour arrière et rend un
+ * cran de tolérance. Cela inclut un remplacement par collage ou une sélection écrasée (« zzz » remplacé
+ * par « q ») : la tolérance est alors un peu plus généreuse que dans l'original, sans conséquence
+ * grave (le menu se ferme une frappe plus tard). T8a n'a rien à faire, sauf appeler `reinitialiser()`
+ * à chaque ouverture du menu et passer la saisie entière après chaque modification.
+ */
 export function creerFiltre<T extends ItemMenu>(items: readonly T[], options: OptionsFiltre = {}): Filtre<T> {
 	let etat = ETAT_FILTRE_INITIAL;
 	return {
