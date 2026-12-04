@@ -1,4 +1,5 @@
-import { MarkdownRenderChild, Plugin } from "obsidian";
+import { MarkdownRenderChild, Notice, Plugin } from "obsidian";
+import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab } from "./settings";
@@ -27,15 +28,37 @@ export default class NotionFlowPlugin extends Plugin {
 	 *
 	 * Chaque bloc reçoit un `MarkdownRenderChild` rattaché au rendu (`ctx.addChild`) : Obsidian le
 	 * décharge quand le bloc disparaît (note fermée, section re-rendue), ce qui retire les écouteurs
-	 * de la liaison aux données (progress, rating).
+	 * de la liaison aux données (progress, rating). Le même gestionnaire sert en lecture et en live
+	 * preview : Obsidian rend lui-même nos blocs en widget (route native, voir le compte rendu du
+	 * spike), il n'y a aucune extension CodeMirror à nous.
+	 *
+	 * **Langage déjà pris par un autre plugin** (ex. Buttons : ```button). `registerMarkdownCodeBlockProcessor`
+	 * enregistre d'abord le post-processeur de **lecture**, puis le langage du live preview, et lève
+	 * « already registered » à cette seconde étape : le post-processeur de lecture reste alors
+	 * enregistré, sans nettoyage possible jusqu'au redémarrage d'Obsidian, et rappellerait notre
+	 * gestionnaire. D'où la garde `actif` : sur conflit, le gestionnaire déjà passé à Obsidian sort
+	 * sans rien rendre, une `Notice` nomme le langage, et les autres langages continuent. Sans ce
+	 * `try/catch`, un seul conflit ferait échouer le chargement de tout le plugin.
+	 *
+	 * Le conflit est **symétrique** et dépend de l'ordre de chargement des plugins : si l'autre
+	 * plugin charge après nous, c'est lui qui échoue (et qui fuit de la même façon). Nous ne pouvons
+	 * pas le détecter de ce côté-là (voir le README, « Compatibilité »).
 	 */
 	private enregistrerBlocsStyles(): void {
 		for (const type of TYPES_BLOC) {
-			this.registerMarkdownCodeBlockProcessor(type, (source, el, ctx) => {
-				const cycle = new MarkdownRenderChild(el);
-				ctx.addChild(cycle);
-				rendreBloc(type, source, el, { app: this.app, plugin: this, sourcePath: ctx.sourcePath }, cycle);
-			});
+			let actif = true;
+			try {
+				this.registerMarkdownCodeBlockProcessor(type, (source, el, ctx) => {
+					if (!actif) return;
+					const cycle = new MarkdownRenderChild(el);
+					ctx.addChild(cycle);
+					rendreBloc(type, source, el, { app: this.app, plugin: this, sourcePath: ctx.sourcePath }, cycle);
+				});
+			} catch {
+				// Toute erreur d'enregistrement se traite pareil : la seule cause connue est le langage déjà pris.
+				actif = false;
+				new Notice(t("bloc.conflitLangage", { langage: type }), 15000);
+			}
 		}
 	}
 

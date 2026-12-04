@@ -149,8 +149,14 @@ export interface EnregistrementsPlugin {
 	extensions: Extension[];
 	/** Onglets passés à `addSettingTab`. */
 	onglets: PluginSettingTabReel[];
-	/** Processeurs passés à `registerMarkdownCodeBlockProcessor`. */
+	/** Processeurs passés à `registerMarkdownCodeBlockProcessor` (y compris ceux dont l'enregistrement a été refusé). */
 	processeursBlocs: ProcesseurBlocEnregistre[];
+	/**
+	 * Langages déjà pris par un autre plugin : `registerMarkdownCodeBlockProcessor` lève alors comme
+	 * Obsidian (« already registered »), **après** avoir retenu le gestionnaire — le vrai a déjà
+	 * enregistré son post-processeur de lecture à ce moment et ne le retire jamais (`refuse: true`).
+	 */
+	langagesPris: Set<string>;
 }
 
 /** Gestionnaire d'un bloc de code, tel que le reçoit `registerMarkdownCodeBlockProcessor`. */
@@ -158,6 +164,8 @@ export interface ProcesseurBlocEnregistre {
 	langage: string;
 	gestionnaire: (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => Promise<unknown> | void;
 	ordre: number | undefined;
+	/** Vrai si le langage était déjà pris : l'appel a levé, mais le gestionnaire reste « en lecture ». */
+	refuse: boolean;
 }
 
 /** À lire avec {@link enregistrements}. */
@@ -244,7 +252,7 @@ export class Plugin extends Component {
 		super();
 		this.app = app;
 		this.manifest = manifest;
-		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [] });
+		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set() });
 	}
 
 	addSettingTab(onglet: PluginSettingTabReel): void {
@@ -260,7 +268,10 @@ export class Plugin extends Component {
 		gestionnaire: ProcesseurBlocEnregistre["gestionnaire"],
 		sortOrder?: number,
 	): MarkdownPostProcessor {
-		enregistrementsDe(this).processeursBlocs.push({ langage, gestionnaire, ordre: sortOrder });
+		const enregistre = enregistrementsDe(this);
+		const refuse = enregistre.langagesPris.has(langage);
+		enregistre.processeursBlocs.push({ langage, gestionnaire, ordre: sortOrder, refuse });
+		if (refuse) throw new Error(`Code block post processor for language "${langage}" is already registered`);
 		const processeur: MarkdownPostProcessor = () => {};
 		if (sortOrder !== undefined) processeur.sortOrder = sortOrder;
 		return processeur;

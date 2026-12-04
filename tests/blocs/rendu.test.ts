@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { App, MarkdownPostProcessorContext, PluginManifest, TFile } from "obsidian";
 import NotionFlowPlugin from "../../src/main";
 import { t } from "../../src/i18n";
-import { creerElementBloc, rendreBloc, resoudreImage, urlImage } from "../../src/blocs/rendu";
+import { creerElementBloc, creerElementErreur, rendreBloc, resoudreImage, urlImage } from "../../src/blocs/rendu";
 import { TYPES_BLOC, type BlocConfig, type ContexteRendu, type TypeBloc } from "../../src/blocs/types";
-import { creerApp, enregistrementsDe, type Component } from "../mocks/obsidian";
+import { Events, creerApp, creerCycle, enregistrementsDe, type Component } from "../mocks/obsidian";
 
 /** Faux coffre : des fichiers par chemin, un frontmatter par chemin, des ressources servies en `app://`. */
 function creerContexte(options: {
@@ -15,7 +15,7 @@ function creerContexte(options: {
 	sansFichierSource?: boolean;
 } = {}): ContexteRendu {
 	const sourcePath = options.sourcePath ?? "Notes/ma-note.md";
-	const fichier = { path: sourcePath } as TFile;
+	const fichier = { path: sourcePath, extension: "md" } as TFile;
 	const app = {
 		vault: {
 			getFileByPath: (chemin: string) => (chemin === sourcePath && !options.sansFichierSource ? fichier : null),
@@ -317,28 +317,85 @@ describe("creerElementBloc — rating", () => {
 	});
 });
 
-describe("creerElementBloc — fenêtres popout (document actif)", () => {
+describe("rendu dans le document de l'élément reçu (fenêtres popout, élément détaché)", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
 	});
 
-	it("crée les éléments dans le document actif d'Obsidian, pas dans le document global", () => {
-		// `activeDocument` est la fenêtre qui a le focus : différente de `document` dans une fenêtre popout.
+	it("creerElementBloc crée les éléments dans le document qu'on lui donne, pas dans le document global", () => {
 		const popout = document.implementation.createHTMLDocument("popout");
-		vi.stubGlobal("activeDocument", popout);
 		const ctx = creerContexte({ fichiers: ["i.png"], frontmatter: { avancement: 10, note: 2 } });
 		const elements = [
-			creerElementBloc("button", { type: "button", label: "Go", actions: [{ type: "open", valeur: "N" }] }, ctx),
-			creerElementBloc("card", { type: "card", titre: "T", image: "[[i.png]]" }, ctx),
-			creerElementBloc("label", { type: "label", texte: "L", couleur: "red" }, ctx),
-			creerElementBloc("progress", { type: "progress", propriete: "avancement" }, ctx),
-			creerElementBloc("rating", { type: "rating", propriete: "note", max: 3 }, ctx),
-			creerElementBloc("card", { type: "label", texte: "x" }, ctx),
+			creerElementBloc("button", { type: "button", label: "Go", actions: [{ type: "open", valeur: "N" }] }, ctx, popout),
+			creerElementBloc("card", { type: "card", titre: "T", image: "[[i.png]]" }, ctx, popout),
+			creerElementBloc("label", { type: "label", texte: "L", couleur: "red" }, ctx, popout),
+			creerElementBloc("progress", { type: "progress", propriete: "avancement" }, ctx, popout),
+			creerElementBloc("rating", { type: "rating", propriete: "note", max: 3 }, ctx, popout),
+			creerElementBloc("card", { type: "label", texte: "x" }, ctx, popout),
 		];
 		for (const el of elements) {
 			expect(el.ownerDocument).toBe(popout);
 			for (const descendant of el.querySelectorAll("*")) expect(descendant.ownerDocument).toBe(popout);
 		}
+		expect(creerElementErreur({ message: "m" }, popout).ownerDocument).toBe(popout);
+	});
+
+	it("rendreBloc crée ses éléments dans el.ownerDocument, même si activeDocument désigne une autre fenêtre", () => {
+		// Le widget de live preview appelle le processeur avant d'insérer `el` : la fenêtre qui a le
+		// focus à cet instant (`activeDocument`) n'est pas celle où le bloc s'affichera.
+		const popout = document.implementation.createHTMLDocument("popout");
+		vi.stubGlobal("activeDocument", document);
+		const creations: Document[] = [];
+		const original = Document.prototype.createElement as (this: Document, ...args: unknown[]) => HTMLElement;
+		vi.spyOn(Document.prototype, "createElement").mockImplementation(function (this: Document, ...args: unknown[]) {
+			creations.push(this);
+			return original.apply(this, args);
+		} as typeof Document.prototype.createElement);
+		const ctx = creerContexte({ fichiers: ["i.png"], frontmatter: { avancement: 10, note: 2 } });
+		const sources: Record<TypeBloc, string> = {
+			button: "label: Go\nactions:\n  - type: open\n    valeur: N",
+			card: "titre: T\nimage: '[[i.png]]'",
+			label: "texte: L\ncouleur: red",
+			progress: "propriete: avancement",
+			rating: "propriete: note\nmax: 3",
+		};
+		for (const type of TYPES_BLOC) rendreBloc(type, sources[type], popout.createElement("div"), ctx);
+		rendreBloc("label", "", popout.createElement("div"), ctx);
+		expect(creations.length).toBeGreaterThan(0);
+		// Hors les `div` conteneurs que le test crée lui-même dans `popout`, tout vient de `popout`.
+		expect(creations.every((doc) => doc === popout)).toBe(true);
+	});
+
+	it("tous les rendus et la liaison fonctionnent sur un élément détaché : ni mesure, ni focus, ni lecture du DOM monté", async () => {
+		const mesure = vi.spyOn(Element.prototype, "getBoundingClientRect");
+		const focus = vi.spyOn(HTMLElement.prototype, "focus");
+		const popout = document.implementation.createHTMLDocument("popout");
+		const ctx = creerContexte({ frontmatter: { avancement: 10, note: 2 } });
+		// La liaison écoute `changed` : le faux cache de `creerContexte` n'a pas d'émetteur.
+		const evenements = new Events();
+		(ctx.app.metadataCache as unknown as { on: Events["on"] }).on = evenements.on.bind(evenements);
+		const cycle = creerCycle();
+		const sources: Record<TypeBloc, string> = {
+			button: "label: Go\nactions:\n  - type: open\n    valeur: N",
+			card: "titre: T",
+			label: "texte: L",
+			progress: "propriete: avancement",
+			rating: "propriete: note\nmax: 3",
+		};
+		const conteneurs: HTMLElement[] = [];
+		for (const type of TYPES_BLOC) {
+			const el = popout.createElement("div");
+			conteneurs.push(el);
+			rendreBloc(type, sources[type], el, ctx, cycle);
+			expect(el.querySelector(`.nf-${type}`), type).not.toBeNull();
+			expect(el.isConnected).toBe(false);
+		}
+		const note = conteneurs[4]?.querySelector<HTMLElement>(".nf-rating");
+		expect(note?.getAttribute("role")).toBe("radiogroup");
+		expect(mesure).not.toHaveBeenCalled();
+		expect(focus).not.toHaveBeenCalled();
+		cycle.unload();
 	});
 });
 

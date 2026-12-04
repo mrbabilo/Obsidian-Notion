@@ -28,28 +28,29 @@ const PROPRIETES_IMAGE = ["banner", "cover", "image"] as const;
 
 // ───────────────────────── DOM ─────────────────────────
 
-/**
- * Document dans lequel créer les éléments : `activeDocument` d'Obsidian (la fenêtre qui a le focus,
- * différente de `document` dans une fenêtre popout), ou `document` hors d'Obsidian.
+/*
+ * Document de création des éléments : toujours **celui du conteneur reçu** (`el.ownerDocument`), jamais
+ * `activeDocument`. En live preview, Obsidian appelle notre gestionnaire pendant la construction du
+ * widget, **avant** son insertion : `el` est détaché, et la fenêtre qui a le focus à cet instant n'est
+ * pas forcément celle où le bloc s'affichera (fenêtres popout). Pour la même raison, le rendu ne mesure
+ * rien, ne prend pas le focus et ne lit pas le DOM monté (`isConnected`, `closest`, `getBoundingClientRect`…).
  */
-function documentActif(): Document {
-	return typeof activeDocument === "undefined" ? document : activeDocument;
-}
 
 function creer<K extends keyof HTMLElementTagNameMap>(
+	doc: Document,
 	balise: K,
 	classes: readonly string[] = [],
 	texte?: string,
 ): HTMLElementTagNameMap[K] {
-	const el = documentActif().createElement(balise);
+	const el = doc.createElement(balise);
 	if (classes.length > 0) el.classList.add(...classes);
 	if (texte !== undefined) el.textContent = texte;
 	return el;
 }
 
 /** Bloc d'erreur : le message vient de `ErreurBloc` et peut citer du YAML, donc `textContent` seul. */
-export function creerElementErreur(erreur: ErreurBloc): HTMLElement {
-	const el = creer("div", ["nf-erreur"], erreur.message);
+export function creerElementErreur(erreur: ErreurBloc, doc: Document = document): HTMLElement {
+	const el = creer(doc, "div", ["nf-erreur"], erreur.message);
 	if (erreur.details !== undefined) el.title = erreur.details;
 	return el;
 }
@@ -180,22 +181,22 @@ export function accrocherActionsBouton(
 	});
 }
 
-function rendreBouton(config: Extract<BlocConfig, { type: "button" }>, ctx: ContexteRendu): HTMLElement {
-	const racine = creer("div", ["nf-button"]);
-	const bouton = creer("button", ["nf-button__bouton"], config.label);
+function rendreBouton(config: Extract<BlocConfig, { type: "button" }>, ctx: ContexteRendu, doc: Document): HTMLElement {
+	const racine = creer(doc, "div", ["nf-button"]);
+	const bouton = creer(doc, "button", ["nf-button__bouton"], config.label);
 	bouton.type = "button";
 	racine.append(bouton);
 	accrocherActionsBouton(bouton, config.actions, ctx);
 	return racine;
 }
 
-function rendreCarte(config: Extract<BlocConfig, { type: "card" }>, ctx: ContexteRendu): HTMLElement {
-	const racine = creer("div", ["nf-card"]);
+function rendreCarte(config: Extract<BlocConfig, { type: "card" }>, ctx: ContexteRendu, doc: Document): HTMLElement {
+	const racine = creer(doc, "div", ["nf-card"]);
 	// Le frontmatter n'est lu que si la carte n'a pas d'image propre utilisable.
 	const reference = resoudreImage(config.image, referenceImage(config.image) === null ? lireFrontmatter(ctx) : undefined);
 	const url = reference === null ? null : urlImage(reference, ctx);
 	if (url !== null) {
-		const image = creer("img", ["nf-card__image"]);
+		const image = creer(doc, "img", ["nf-card__image"]);
 		// Une image distante ne doit pas apprendre quelle note de l'utilisateur l'affiche.
 		// Posé avant `src` : le chargement démarre dès que `src` est défini.
 		if (/^https?:/i.test(url)) image.setAttribute("referrerpolicy", "no-referrer");
@@ -204,7 +205,7 @@ function rendreCarte(config: Extract<BlocConfig, { type: "card" }>, ctx: Context
 		image.loading = "lazy";
 		racine.append(image);
 	}
-	if (config.titre !== undefined) racine.append(creer("div", ["nf-card__titre"], config.titre));
+	if (config.titre !== undefined) racine.append(creer(doc, "div", ["nf-card__titre"], config.titre));
 	return racine;
 }
 
@@ -214,9 +215,9 @@ function classeCouleur(couleur: string | undefined): string | null {
 	return nom !== undefined && /^[a-z][a-z0-9-]*$/.test(nom) ? `nf-label--${nom}` : null;
 }
 
-function rendreEtiquette(config: Extract<BlocConfig, { type: "label" }>): HTMLElement {
+function rendreEtiquette(config: Extract<BlocConfig, { type: "label" }>, doc: Document): HTMLElement {
 	const couleur = classeCouleur(config.couleur);
-	return creer("span", couleur === null ? ["nf-label"] : ["nf-label", couleur], config.texte);
+	return creer(doc, "span", couleur === null ? ["nf-label"] : ["nf-label", couleur], config.texte);
 }
 
 /**
@@ -224,24 +225,24 @@ function rendreEtiquette(config: Extract<BlocConfig, { type: "label" }>): HTMLEl
  * encore prêt, le bloc s'affiche à l'état vide ; la liaison aux données ({@link brancherDonnees})
  * relit alors la note et complète l'affichage.
  */
-function rendreProgression(config: Extract<BlocConfig, { type: "progress" }>, ctx: ContexteRendu): HTMLElement {
-	const racine = creer("div", ["nf-progress"]);
-	const piste = creer("div", ["nf-progress__piste"]);
+function rendreProgression(config: Extract<BlocConfig, { type: "progress" }>, ctx: ContexteRendu, doc: Document): HTMLElement {
+	const racine = creer(doc, "div", ["nf-progress"]);
+	const piste = creer(doc, "div", ["nf-progress__piste"]);
 	piste.setAttribute("role", "progressbar");
 	piste.setAttribute("aria-label", t("bloc.progress.libelle", { propriete: config.propriete }));
 	piste.setAttribute("aria-valuemin", "0");
 	piste.setAttribute("aria-valuemax", "100");
-	piste.append(creer("div", ["nf-progress__remplissage"]));
-	racine.append(piste, creer("span", ["nf-progress__valeur"]));
+	piste.append(creer(doc, "div", ["nf-progress__remplissage"]));
+	racine.append(piste, creer(doc, "span", ["nf-progress__valeur"]));
 	majProgression(racine, nombrePropriete(lireFrontmatter(ctx), config.propriete, true));
 	return racine;
 }
 
-function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: ContexteRendu): HTMLElement {
-	const racine = creer("div", ["nf-rating"]);
+function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: ContexteRendu, doc: Document): HTMLElement {
+	const racine = creer(doc, "div", ["nf-rating"]);
 	racine.setAttribute("role", "img");
 	for (let rang = 1; rang <= config.max; rang++) {
-		const etoile = creer("span", ["nf-rating__etoile"]);
+		const etoile = creer(doc, "span", ["nf-rating__etoile"]);
 		etoile.setAttribute("aria-hidden", "true");
 		racine.append(etoile);
 	}
@@ -251,25 +252,26 @@ function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: 
 
 /**
  * Élément d'un bloc stylé déjà validé. Ne lève jamais : un problème imprévu devient un bloc d'erreur.
- * `type` est le langage du fence ; il doit correspondre à `config.type`.
+ * `type` est le langage du fence ; il doit correspondre à `config.type`. `doc` est le document dans
+ * lequel créer les éléments : `el.ownerDocument` du conteneur pour {@link rendreBloc}.
  */
-export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: ContexteRendu): HTMLElement {
+export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: ContexteRendu, doc: Document = document): HTMLElement {
 	try {
-		if (config.type !== type) return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
+		if (config.type !== type) return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) }, doc);
 		switch (config.type) {
 			case "button":
-				return rendreBouton(config, ctx);
+				return rendreBouton(config, ctx, doc);
 			case "card":
-				return rendreCarte(config, ctx);
+				return rendreCarte(config, ctx, doc);
 			case "label":
-				return rendreEtiquette(config);
+				return rendreEtiquette(config, doc);
 			case "progress":
-				return rendreProgression(config, ctx);
+				return rendreProgression(config, ctx, doc);
 			case "rating":
-				return rendreEvaluation(config, ctx);
+				return rendreEvaluation(config, ctx, doc);
 		}
 	} catch {
-		return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
+		return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) }, doc);
 	}
 }
 
@@ -289,14 +291,15 @@ export function rendreBloc(
 	ctx: ContexteRendu,
 	cycle?: Component,
 ): void {
+	const doc = el.ownerDocument;
 	let rendu: HTMLElement;
 	let config: BlocConfig | undefined;
 	try {
 		const analyse = parseBloc(type, source);
-		rendu = analyse.ok ? creerElementBloc(type, analyse.valeur, ctx) : creerElementErreur(analyse.erreur);
+		rendu = analyse.ok ? creerElementBloc(type, analyse.valeur, ctx, doc) : creerElementErreur(analyse.erreur, doc);
 		if (analyse.ok) config = analyse.valeur;
 	} catch {
-		rendu = creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) });
+		rendu = creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) }, doc);
 	}
 	el.replaceChildren(rendu);
 	if (config === undefined || cycle === undefined) return;

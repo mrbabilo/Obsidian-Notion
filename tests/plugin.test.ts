@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import type { App, PluginManifest } from "obsidian";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { App, MarkdownPostProcessorContext, PluginManifest } from "obsidian";
 import NotionFlowPlugin from "../src/main";
+import { rendreBloc } from "../src/blocs/rendu";
+import { TYPES_BLOC } from "../src/blocs/types";
 import { DEFAULT_SETTINGS } from "../src/settings";
 import { t } from "../src/i18n";
-import { controlesReglages, creerApp, enregistrementsDe } from "./mocks/obsidian";
+import { controlesReglages, creerApp, enregistrementsDe, messagesNotices, viderNotices } from "./mocks/obsidian";
+
+// Même comportement que le vrai `rendreBloc`, mais observable : un gestionnaire neutralisé ne doit pas l'appeler.
+vi.mock("../src/blocs/rendu", async (importOriginal) => {
+	const reel = await importOriginal<typeof import("../src/blocs/rendu")>();
+	return { ...reel, rendreBloc: vi.fn(reel.rendreBloc) };
+});
 
 const manifeste = { id: "obsidian-notion", name: "Notion Flow" } as PluginManifest;
 
@@ -81,5 +89,79 @@ describe("onglet de réglages", () => {
 		expect(await plugin.loadData()).toMatchObject({ caractereMenu: "!", placeholderMenu: false });
 		await texte!.declencher("");
 		expect(plugin.settings.caractereMenu).toBe("/");
+	});
+});
+
+describe("langage de bloc déjà pris par un autre plugin (ex. Buttons : ```button)", () => {
+	function ctxMarkdown(): { ctx: MarkdownPostProcessorContext; addChild: ReturnType<typeof vi.fn> } {
+		const addChild = vi.fn();
+		return { ctx: { sourcePath: "Notes/N.md", addChild } as unknown as MarkdownPostProcessorContext, addChild };
+	}
+
+	beforeEach(() => {
+		viderNotices();
+		vi.mocked(rendreBloc).mockClear();
+	});
+
+	it("le chargement ne rejette pas, les autres langages sont enregistrés et le conflit est signalé par une notice nommant le langage", async () => {
+		const plugin = creerPlugin();
+		enregistrementsDe(plugin).langagesPris.add("button");
+		await expect(plugin.onload()).resolves.toBeUndefined();
+		const acceptes = enregistrementsDe(plugin)
+			.processeursBlocs.filter((p) => !p.refuse)
+			.map((p) => p.langage)
+			.sort();
+		expect(acceptes).toEqual(TYPES_BLOC.filter((type) => type !== "button").sort());
+		expect(messagesNotices()).toEqual([t("bloc.conflitLangage", { langage: "button" })]);
+		expect(messagesNotices()[0]).toContain("```button");
+		expect(messagesNotices()[0]).toContain("lecture");
+	});
+
+	it("le gestionnaire déjà passé à Obsidian pour le langage pris ne rend rien (il rappellerait sinon notre rendu en lecture)", async () => {
+		const plugin = creerPlugin();
+		enregistrementsDe(plugin).langagesPris.add("button");
+		await plugin.onload();
+		const fuite = enregistrementsDe(plugin).processeursBlocs.find((p) => p.langage === "button");
+		expect(fuite?.refuse).toBe(true);
+		const el = document.createElement("div");
+		const { ctx, addChild } = ctxMarkdown();
+		await fuite?.gestionnaire("label: Go\nactions:\n  - type: open\n    valeur: N", el, ctx);
+		expect(el.childNodes).toHaveLength(0);
+		expect(addChild).not.toHaveBeenCalled();
+		expect(rendreBloc).not.toHaveBeenCalled();
+	});
+
+	it("le gestionnaire d'un autre langage rend normalement", async () => {
+		const plugin = creerPlugin();
+		enregistrementsDe(plugin).langagesPris.add("button");
+		await plugin.onload();
+		const etiquette = enregistrementsDe(plugin).processeursBlocs.find((p) => p.langage === "label");
+		const el = document.createElement("div");
+		const { ctx, addChild } = ctxMarkdown();
+		await etiquette?.gestionnaire("texte: Salut", el, ctx);
+		expect(el.querySelector(".nf-label")?.textContent).toBe("Salut");
+		expect(addChild).toHaveBeenCalledTimes(1);
+		expect(rendreBloc).toHaveBeenCalledTimes(1);
+	});
+
+	it("plusieurs conflits : une notice par langage, tous les autres langages enregistrés", async () => {
+		const plugin = creerPlugin();
+		enregistrementsDe(plugin).langagesPris.add("button").add("rating");
+		await plugin.onload();
+		expect(messagesNotices()).toEqual([
+			t("bloc.conflitLangage", { langage: "button" }),
+			t("bloc.conflitLangage", { langage: "rating" }),
+		]);
+		const acceptes = enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse);
+		expect(acceptes.map((p) => p.langage).sort()).toEqual(["card", "label", "progress"]);
+		// Les réglages et l'onglet sont bien chargés malgré le conflit.
+		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
+	});
+
+	it("sans conflit : aucune notice, cinq langages acceptés", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		expect(messagesNotices()).toEqual([]);
+		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(5);
 	});
 });

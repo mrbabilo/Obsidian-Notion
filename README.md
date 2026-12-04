@@ -17,6 +17,13 @@ Plugin Obsidian « façon Notion » : édition fluide (menu slash riche, poigné
 - Un bloc `button` peut lancer une **commande Obsidian** (y compris celle d'un autre plugin) : à n'activer que sur des notes de confiance. Le plugin n'agit que sur **clic explicite** sur le bouton, jamais à l'ouverture ni au rendu d'une note. Risque connu et accepté : l'action `command` s'appuie sur `executeCommandById`, une API non officielle d'Obsidian.
 - Le contenu YAML des blocs n'est jamais interprété comme du HTML. Les liens ouverts par un bouton se limitent à `http`, `https` et `mailto`.
 
+## Compatibilité
+
+- **Live preview.** Notion Flow n'ajoute aucune extension CodeMirror pour afficher ses blocs : Obsidian rend lui-même chaque bloc ```` ```button ````, ```` ```card ````, ```` ```label ````, ```` ```progress ```` et ```` ```rating ```` en widget, avec les mêmes processeurs qu'en lecture. Un bloc s'affiche en code brut tant que le curseur est dans sa fence ; sortez de la fence pour le revoir rendu.
+- **Un langage de bloc ne peut être pris que par un plugin à la fois.** Si un autre plugin enregistre déjà l'un de ces langages (par exemple *Buttons* pour ```` ```button ````), Notion Flow ne rend plus ce langage, ni en lecture ni en édition, et le dit par une notice au démarrage ; les autres langages continuent de fonctionner. Désactivez l'autre plugin, puis rechargez Obsidian.
+- **Le conflit est symétrique.** Il dépend de l'ordre de chargement des plugins : si l'autre plugin se charge **après** Notion Flow, c'est lui qui échoue, et Notion Flow ne peut pas le détecter. Dans les deux cas, un seul des deux plugins affiche le bloc ; pour éviter toute ambiguïté, n'en garder qu'un par langage.
+- **Casse du langage.** Obsidian ne rend un bloc que si le langage est écrit en minuscules (```` ```Button ```` reste du code brut).
+
 ## Licences des codes repris
 
 - AFFiNE (front) : MIT — attribution dans ce README.
