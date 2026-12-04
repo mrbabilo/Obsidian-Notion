@@ -1,0 +1,265 @@
+import { TYPES_BLOC } from "./types";
+
+/**
+ * Détection des fences de blocs stylés (```button, ```card…) dans le texte brut d'une note.
+ *
+ * Module pur, sans Obsidian ni CodeMirror : il sert à retrouver, depuis une position du
+ * document, le bloc qui la contient (bascule « éditer la source » en live preview, tâche 6b)
+ * et, si l'on devait un jour dessiner nos propres widgets, à construire leurs décorations.
+ *
+ * Règles suivies (CommonMark, version indulgente) :
+ * - ouverture : au moins 3 « ` » ou « ~ », après un préfixe facultatif de citation (`>`), de
+ *   marqueur de liste (`-`, `*`, `+`, `1.`, `1)`) et d'espaces ; l'info-string d'une fence « ` »
+ *   ne contient pas de « ` » (sinon c'est du code en ligne) ;
+ * - fermeture : même caractère, au moins aussi longue, rien d'autre que des blancs derrière,
+ *   même niveau de citation ; une fence plus longue peut donc en contenir une plus courte ;
+ * - une fence non fermée court jusqu'à la fin du document, ou jusqu'à la sortie de la citation
+ *   (ligne sans `>` dans un callout) ;
+ * - le langage est le premier mot de l'info-string, comparé sans tenir compte de la casse.
+ *
+ * Limites assumées : on ne distingue pas un bloc de code indenté (4 espaces) d'une fence, et un
+ * conteneur de liste n'est pas suivi d'une ligne à l'autre (seule l'indentation compte). Un faux
+ * positif ne fait que proposer la bascule source sur un bloc qu'Obsidian n'a pas rendu.
+ *
+ * Linéaire en la taille du document : une seule passe, aucune expression régulière.
+ */
+
+/** Une fence d'un des langages demandés, avec ses positions absolues dans le document. */
+export interface FenceBloc {
+	/** Langage normalisé en minuscules (```Button → « button »). */
+	langage: string;
+	/** Début de la ligne d'ouverture (inclut le préfixe `>` ou le marqueur de liste éventuel). */
+	de: number;
+	/** Fin de la dernière ligne du bloc, saut de ligne exclu (fermeture ou, si non fermée, dernier contenu). */
+	a: number;
+	/** Numéro (0-based, comme `ctx.getSectionInfo`) de la ligne d'ouverture. */
+	ligneDebut: number;
+	/** Numéro (0-based) de la dernière ligne du bloc : fermeture, ou dernière ligne de contenu si non fermée. */
+	ligneFin: number;
+	/** Contenu entre les fences, sans préfixe `>`, sans indentation de conteneur, en `\n` même pour un CRLF. */
+	contenu: string;
+	/** Vrai si la fence est fermée ; faux si elle va jusqu'à la fin du document ou du callout. */
+	fermee: boolean;
+}
+
+interface Prefixe {
+	/** Nombre de `>` rencontrés. */
+	citations: number;
+	/** Colonnes de blanc et de marqueur de liste après le dernier `>`. */
+	indentation: number;
+	/** Offset du premier caractère utile (après le préfixe). */
+	debut: number;
+}
+
+interface FenceOuverte {
+	caractere: number;
+	longueur: number;
+	citations: number;
+	indentation: number;
+	langage: string;
+	demandee: boolean;
+	de: number;
+	ligneDebut: number;
+	/** Fin de la dernière ligne vue dans la fence (ouverture comprise). */
+	derniereFin: number;
+	derniereLigne: number;
+	lignes: string[];
+}
+
+const ESPACE = 32;
+const TABULATION = 9;
+const CHEVRON = 62;
+const RETOUR_CHARIOT = 13;
+const SAUT_DE_LIGNE = 10;
+const BACKTICK = 96;
+const TILDE = 126;
+const MOINS = 45;
+const PLUS = 43;
+const ETOILE = 42;
+const POINT = 46;
+const PARENTHESE = 41;
+const CHIFFRE_0 = 48;
+const CHIFFRE_9 = 57;
+
+function estBlanc(code: number): boolean {
+	return code === ESPACE || code === TABULATION;
+}
+
+/**
+ * Lit le préfixe de conteneur d'une ligne (`doc[debut, fin)`) : blancs, `>` (un espace après est
+ * absorbé), et, si `avecListe`, marqueurs de liste suivis d'un blanc.
+ */
+function lirePrefixe(doc: string, debut: number, fin: number, avecListe: boolean): Prefixe {
+	let i = debut;
+	let citations = 0;
+	let indentation = 0;
+	while (i < fin) {
+		const c = doc.charCodeAt(i);
+		if (c === ESPACE) {
+			indentation++;
+			i++;
+		} else if (c === TABULATION) {
+			indentation += 4 - (indentation % 4);
+			i++;
+		} else if (c === CHEVRON) {
+			citations++;
+			indentation = 0;
+			i++;
+			if (i < fin && doc.charCodeAt(i) === ESPACE) i++;
+		} else if (avecListe && (c === MOINS || c === PLUS || c === ETOILE)) {
+			if (i + 1 < fin && estBlanc(doc.charCodeAt(i + 1))) {
+				indentation++;
+				i++;
+			} else break;
+		} else if (avecListe && c >= CHIFFRE_0 && c <= CHIFFRE_9) {
+			let j = i;
+			while (j < fin && j - i < 9 && doc.charCodeAt(j) >= CHIFFRE_0 && doc.charCodeAt(j) <= CHIFFRE_9) j++;
+			const suffixe = j < fin ? doc.charCodeAt(j) : -1;
+			if ((suffixe === POINT || suffixe === PARENTHESE) && j + 1 < fin && estBlanc(doc.charCodeAt(j + 1))) {
+				indentation += j + 1 - i;
+				i = j + 1;
+			} else break;
+		} else break;
+	}
+	return { citations, indentation, debut: i };
+}
+
+/** Longueur de la série de `caractere` à partir de `debut`. */
+function longueurSerie(doc: string, debut: number, fin: number, caractere: number): number {
+	let i = debut;
+	while (i < fin && doc.charCodeAt(i) === caractere) i++;
+	return i - debut;
+}
+
+/** Premier mot d'une info-string (après les blancs initiaux), en minuscules ; contient-elle un backtick ? */
+function lireInfo(doc: string, debut: number, fin: number): { langage: string; backtick: boolean } {
+	let i = debut;
+	while (i < fin && estBlanc(doc.charCodeAt(i))) i++;
+	const debutMot = i;
+	while (i < fin && !estBlanc(doc.charCodeAt(i))) i++;
+	const langage = doc.slice(debutMot, i).toLowerCase();
+	let backtick = false;
+	for (let j = debutMot; j < fin; j++) {
+		if (doc.charCodeAt(j) === BACKTICK) {
+			backtick = true;
+			break;
+		}
+	}
+	return { langage, backtick };
+}
+
+/** Rien que des blancs entre `debut` et `fin` ? */
+function resteVide(doc: string, debut: number, fin: number): boolean {
+	for (let i = debut; i < fin; i++) {
+		if (!estBlanc(doc.charCodeAt(i))) return false;
+	}
+	return true;
+}
+
+/** Contenu d'une ligne de la fence : sans `>` ni indentation de conteneur. */
+function extraireContenu(doc: string, debut: number, fin: number, ouverte: FenceOuverte): string {
+	let i = debut;
+	for (let q = 0; q < ouverte.citations; q++) {
+		while (i < fin && estBlanc(doc.charCodeAt(i))) i++;
+		if (i < fin && doc.charCodeAt(i) === CHEVRON) {
+			i++;
+			if (i < fin && doc.charCodeAt(i) === ESPACE) i++;
+		} else break;
+	}
+	let colonnes = 0;
+	while (colonnes < ouverte.indentation && i < fin && estBlanc(doc.charCodeAt(i))) {
+		colonnes += doc.charCodeAt(i) === TABULATION ? 4 - (colonnes % 4) : 1;
+		i++;
+	}
+	return doc.slice(i, fin);
+}
+
+/**
+ * Fences des langages demandés, dans l'ordre du document (offsets croissants, sans chevauchement).
+ * Ne lève jamais. Les fences d'autres langages sont parcourues mais non renvoyées : leur contenu
+ * ne peut donc pas être pris pour une fence de bloc.
+ */
+export function detecterFences(doc: string, langages: readonly string[] = TYPES_BLOC): FenceBloc[] {
+	const demandes = new Set(langages.map((langage) => langage.toLowerCase()));
+	const resultat: FenceBloc[] = [];
+	let ouverte: FenceOuverte | null = null;
+
+	const terminer = (fermee: boolean, a: number, ligneFin: number): void => {
+		if (!ouverte) return;
+		if (ouverte.demandee) {
+			resultat.push({
+				langage: ouverte.langage,
+				de: ouverte.de,
+				a,
+				ligneDebut: ouverte.ligneDebut,
+				ligneFin,
+				contenu: ouverte.lignes.join("\n"),
+				fermee,
+			});
+		}
+		ouverte = null;
+	};
+
+	let position = 0;
+	let numero = 0;
+	while (position < doc.length) {
+		const saut = doc.indexOf("\n", position);
+		const finBrute = saut === -1 ? doc.length : saut;
+		const fin = finBrute > position && doc.charCodeAt(finBrute - 1) === RETOUR_CHARIOT ? finBrute - 1 : finBrute;
+		const suivante = saut === -1 ? doc.length : saut + 1;
+
+		if (ouverte === null) {
+			const prefixe = lirePrefixe(doc, position, fin, true);
+			const caractere = prefixe.debut < fin ? doc.charCodeAt(prefixe.debut) : -1;
+			if (caractere === BACKTICK || caractere === TILDE) {
+				const longueur = longueurSerie(doc, prefixe.debut, fin, caractere);
+				if (longueur >= 3) {
+					const info = lireInfo(doc, prefixe.debut + longueur, fin);
+					if (!(caractere === BACKTICK && info.backtick)) {
+						ouverte = {
+							caractere,
+							longueur,
+							citations: prefixe.citations,
+							indentation: prefixe.indentation,
+							langage: info.langage,
+							demandee: demandes.has(info.langage),
+							de: position,
+							ligneDebut: numero,
+							derniereFin: fin,
+							derniereLigne: numero,
+							lignes: [],
+						};
+					}
+				}
+			}
+		} else {
+			const prefixe = lirePrefixe(doc, position, fin, false);
+			if (prefixe.citations < ouverte.citations) {
+				// La citation (le callout) s'arrête : la fence aussi, sans fermeture. On relit la ligne dehors.
+				terminer(false, ouverte.derniereFin, ouverte.derniereLigne);
+				continue;
+			}
+			let fermeture = false;
+			if (prefixe.citations === ouverte.citations && prefixe.debut < fin) {
+				if (doc.charCodeAt(prefixe.debut) === ouverte.caractere) {
+					const longueur = longueurSerie(doc, prefixe.debut, fin, ouverte.caractere);
+					fermeture = longueur >= ouverte.longueur && resteVide(doc, prefixe.debut + longueur, fin);
+				}
+			}
+			if (fermeture) {
+				terminer(true, fin, numero);
+			} else {
+				if (ouverte.demandee) ouverte.lignes.push(extraireContenu(doc, position, fin, ouverte));
+				ouverte.derniereFin = fin;
+				ouverte.derniereLigne = numero;
+			}
+		}
+
+		position = suivante;
+		numero++;
+	}
+
+	const restante: FenceOuverte | null = ouverte;
+	if (restante !== null) terminer(false, restante.derniereFin, restante.derniereLigne);
+	return resultat;
+}
