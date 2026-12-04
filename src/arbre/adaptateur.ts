@@ -111,7 +111,8 @@ function normaliserLigne(classes: ReadonlySet<string>): NomAbstrait[] {
 	if (commencePar(classes, "HyperMD-hr")) poser("separateur");
 
 	if (!connu) {
-		// `HyperMD-footnote` (définition de note de bas de page) : du texte ordinaire.
+		// Seul `HyperMD-footnote` (définition de note de bas de page) arrive ici : du texte ordinaire.
+		// Une classe `HyperMD-…` hors familles connues a déjà été refusée par `normaliserNoeud`.
 		return classes.has("HyperMD-footnote") ? ["paragraphe"] : ["inconnu"];
 	}
 	if (!feuille) resultat.push("paragraphe");
@@ -133,6 +134,25 @@ function normaliserJeton(classes: ReadonlySet<string>): NomAbstrait {
 }
 
 /**
+ * Familles de classes de **ligne** connues (préfixes) : la liste complète des classes `HyperMD-…` lues
+ * dans Obsidian 1.15.1 (codeblock, header, list-line, task-line, quote, callout, table, math, hr,
+ * footnote, avec leurs variantes numérotées ou de fond). Toute autre classe `HyperMD-…` est une dérive
+ * d'Obsidian : le nœud devient `inconnu`, **même combiné à des classes connues**.
+ */
+const FAMILLES_LIGNE: readonly string[] = [
+	"HyperMD-codeblock",
+	"HyperMD-header",
+	"HyperMD-list-line",
+	"HyperMD-task-line",
+	"HyperMD-quote",
+	"HyperMD-callout",
+	"HyperMD-table",
+	"HyperMD-math",
+	"HyperMD-hr",
+	"HyperMD-footnote",
+];
+
+/**
  * Nom de nœud d'Obsidian → noms abstraits, du plus extérieur au plus intérieur.
  * Un nœud de ligne peut en produire plusieurs (une ligne de code dans une citation : citation, code).
  */
@@ -140,10 +160,14 @@ export function normaliserNoeud(nom: string): NomAbstrait[] {
 	if (nom === "Document") return ["document"];
 	const classes = new Set(classesDuNom(nom));
 	if (classes.size === 0) return ["inline"];
+	let ligne = false;
 	for (const classe of classes) {
-		if (classe.startsWith("HyperMD-")) return normaliserLigne(classes);
+		if (!classe.startsWith("HyperMD-")) continue;
+		// Une seule classe de ligne hors familles connues suffit : refus du nœud entier.
+		if (!FAMILLES_LIGNE.some((famille) => classe.startsWith(famille))) return ["inconnu"];
+		ligne = true;
 	}
-	return [normaliserJeton(classes)];
+	return ligne ? normaliserLigne(classes) : [normaliserJeton(classes)];
 }
 
 /** Remontée maximale (en lignes) pour retrouver l'en-tête d'un callout. */

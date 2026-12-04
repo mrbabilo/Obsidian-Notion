@@ -14,6 +14,25 @@ const parId = (id: string): ItemCatalogue => {
 	return item;
 };
 
+/** Vrai si aucune ligne non vide n'est directement suivie d'un soulignement de titre setext (`---`, `===`). */
+function pasDeTitreSetext(doc: string): boolean {
+	const lignes = doc.split("\n");
+	return !lignes.some((ligne, i) => ligne.trim() !== "" && /^ {0,3}(?:-+|=+)[ \t]*$/.test(lignes[i + 1] ?? ""));
+}
+
+/** Vrai si toutes les fences d'un document sont bien formées : ouvertes en début de ligne, fermées seules sur leur ligne. */
+function fencesBienFormees(doc: string): boolean {
+	let ouverte = false;
+	for (const ligne of doc.split("\n")) {
+		const i = ligne.indexOf("```");
+		if (i === -1) continue;
+		if (i !== 0) return false; // des backticks au milieu d'une ligne de texte
+		if (ouverte && ligne !== "```") return false; // une fermeture suivie de texte rouvre un bloc de code
+		ouverte = !ouverte;
+	}
+	return !ouverte;
+}
+
 describe("construireCatalogue — structure", () => {
 	it("a des ids uniques et non vides", () => {
 		const ids = catalogue.map((i) => i.id);
@@ -220,34 +239,99 @@ describe("modèles d'insertion", () => {
 		expect(parId("numerotee").modele).toBe("1. $0");
 		expect(parId("todo").modele).toBe("- [ ] $0");
 		expect(parId("citation").modele).toBe("> $0");
-		expect(parId("divider").modele.startsWith("---")).toBe(true);
 		expect(parId("image").modele).toBe("![[$0]]");
 		expect(parId("lien").modele).toBe("[[$0]]");
-		expect(parId("callout").modele).toBe("> [!note]\n> $0");
-		expect(parId("toggle").modele.startsWith("> [!note]- ")).toBe(true);
+		expect(parId("callout").modele).toBe("\n> [!note]\n> $0\n");
+		expect(parId("toggle").modele).toBe("\n> [!note]- $0\n> \n");
+	});
+
+	it("le modèle du séparateur est entouré de lignes vides : inséré juste après une ligne de texte, il reste un séparateur (jamais un soulignement de titre setext)", () => {
+		const { texte, curseur } = resoudreModele(parId("divider").modele);
+		expect(parId("divider").modele).toBe("\n\n---\n\n$0");
+		expect(texte).toBe("\n\n---\n\n");
+		// Insertions naïves (le modèle remplace la saisie `/xxx`) : après du texte, au début d'une ligne de texte, au milieu.
+		for (const doc of [`Une ligne de texte ${texte}la suite`, `${texte}la suite`, "Une ligne de texte" + texte]) {
+			expect(pasDeTitreSetext(doc), doc).toBe(true);
+			expect(doc.split("\n")).toContain("---");
+		}
+		// Le curseur se retrouve sur une ligne neuve, sous le séparateur.
+		expect(curseur).toBe(texte.length);
+	});
+
+	it("les modèles de bloc (plusieurs lignes) commencent et finissent par un saut de ligne : jamais collés au texte de la ligne", () => {
+		const attendus: Record<string, [string, string]> = {
+			callout: ["\n", "\n"],
+			toggle: ["\n", "\n"],
+			button: ["\n", "\n"],
+			card: ["\n", "\n"],
+			label: ["\n", "\n"],
+			progress: ["\n", "\n"],
+			rating: ["\n", "\n"],
+			toc: ["\n", "\n"],
+			code: ["\n", "\n"],
+			divider: ["\n\n", "\n\n"],
+			tableau: ["\n\n", "\n\n"],
+		};
+		for (const item of catalogue) {
+			const multiLignes = item.modele.includes("\n");
+			expect(attendus[item.id] !== undefined, item.id).toBe(multiLignes);
+			if (!multiLignes) continue;
+			const { texte } = resoudreModele(item.modele);
+			expect(texte.startsWith(attendus[item.id]![0]), item.id).toBe(true);
+			expect(texte.endsWith(attendus[item.id]![1]), item.id).toBe(true);
+		}
+	});
+
+	it("une fence insérée au milieu d'un texte s'ouvre en début de ligne et se ferme sur sa propre ligne", () => {
+		for (const item of catalogue) {
+			if (!item.modele.includes("```")) continue;
+			const { texte } = resoudreModele(item.modele);
+			for (const doc of [`Du texte ${texte}la suite`, `${texte}la suite`, "Du texte " + texte, texte]) {
+				expect(fencesBienFormees(doc), `${item.id} : ${JSON.stringify(doc)}`).toBe(true);
+			}
+		}
+	});
+
+	it("un tableau inséré au milieu d'un texte est séparé du texte voisin par une ligne vide (sinon il l'avale comme une ligne)", () => {
+		const { texte } = resoudreModele(parId("tableau").modele);
+		for (const doc of [`Du texte ${texte}la suite`, `${texte}la suite`, "Du texte " + texte, "Du texte\n" + texte + "\nla suite"]) {
+			const lignes = doc.split("\n");
+			const rangees = lignes.flatMap((l, i) => (l.startsWith("|") ? [i] : []));
+			expect(rangees.length, doc).toBe(3);
+			// Rien d'autre que des lignes vides entre le texte et le tableau.
+			for (const i of rangees) {
+				for (const j of [i - 1, i + 1]) {
+					if (j < 0 || j >= lignes.length || rangees.includes(j)) continue;
+					expect(lignes[j], `${doc} : ligne ${j}`).toBe("");
+				}
+			}
+		}
 	});
 
 	it("chaque bloc stylé est une fence de son langage, avec des champs par défaut VALIDES pour parseBloc", () => {
 		for (const type of TYPES_BLOC) {
 			const { texte } = resoudreModele(parId(type).modele);
 			const lignes = texte.split("\n");
-			expect(lignes[0], type).toBe("```" + type);
-			expect(lignes[lignes.length - 1], type).toBe("```");
-			const resultat = parseBloc(type, lignes.slice(1, -1).join("\n"));
+			// Le modèle est encadré de sauts de ligne : la fence occupe les lignes 1 à n−2.
+			expect(lignes[0], type).toBe("");
+			expect(lignes[1], type).toBe("```" + type);
+			expect(lignes[lignes.length - 2], type).toBe("```");
+			expect(lignes[lignes.length - 1], type).toBe("");
+			const resultat = parseBloc(type, lignes.slice(2, -2).join("\n"));
 			expect(resultat.ok, `${type} : ${JSON.stringify(resultat)}`).toBe(true);
 		}
 	});
 
 	it("le bloc table des matières est une fence ```toc (le contenu sera défini par la tâche 12)", () => {
 		const { texte } = resoudreModele(parId("toc").modele);
-		expect(texte.startsWith("```toc\n")).toBe(true);
-		expect(texte.endsWith("```")).toBe(true);
+		expect(texte.startsWith("\n```toc\n")).toBe(true);
+		expect(texte.endsWith("```\n")).toBe(true);
 	});
 
 	it("le code et le tableau laissent le curseur au bon endroit", () => {
 		const code = resoudreModele(parId("code").modele);
-		expect(code.texte).toBe("```\n\n```");
-		expect(code.curseur).toBe(3);
+		expect(code.texte).toBe("\n```\n\n```\n");
+		expect(code.curseur).toBe(4);
 		expect(resoudreModele(parId("tableau").modele).texte).toContain("| --- |");
 	});
 });

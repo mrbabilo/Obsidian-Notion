@@ -67,9 +67,9 @@ function transformation(groupe: string, type: TypeCourant, prefixeLigne: string,
 	};
 }
 
-/** Fence d'un bloc stylé : langage, puis corps (lignes YAML), le marqueur de curseur étant dans le corps. */
+/** Fence d'un bloc stylé : langage, puis corps (lignes YAML), le marqueur de curseur étant dans le corps. Encadrée de sauts de ligne (voir `construireCatalogue`). */
 function fence(langage: string, ...corps: string[]): string {
-	return ["```" + langage, ...corps, "```"].join("\n");
+	return "\n" + ["```" + langage, ...corps, "```"].join("\n") + "\n";
 }
 
 /**
@@ -78,6 +78,17 @@ function fence(langage: string, ...corps: string[]): string {
  * Les modèles des blocs stylés sont **pré-remplis avec des champs valides** pour `parseBloc` : le bloc
  * s'affiche tout de suite (un modèle vide donnerait une carte d'erreur). Le curseur est posé à la fin de
  * la valeur principale, pour la modifier.
+ *
+ * ── Modèles de bloc et texte voisin ───────────────────────────────────────────────────────────
+ * Un modèle qui tient sur plusieurs lignes (fence, tableau, séparateur) est **encadré de sauts de
+ * ligne** : inséré tel quel à la place de la saisie `/xxx`, il ne reste jamais collé au texte de la
+ * ligne. Sans cela, `Du texte ```button` n'ouvre pas de bloc de code et sa fermeture ` ```la suite `
+ * en rouvre un jusqu'à la fin de la note. Deux modèles demandent mieux qu'un simple saut de ligne :
+ *  - le **séparateur** : `Texte\n---` est un titre « setext », pas un trait — une ligne vide le précède ;
+ *    une ligne vide le suit aussi, le curseur repartant sur un bloc neuf dessous ;
+ *  - le **tableau** : une ligne de texte qui le touche (avant ou après) est lue comme une ligne du
+ *    tableau — il est entouré de lignes vides.
+ * L'insertion du menu slash (tâche 8b) peut donc rester une simple transaction.
  */
 export function construireCatalogue(): ItemCatalogue[] {
 	const titres = t("slash.groupe.titres");
@@ -203,7 +214,7 @@ export function construireCatalogue(): ItemCatalogue[] {
 			id: "code",
 			label: t("slash.item.code"),
 			motsCles: ["code", "bloc de code", "snippet", "fence", "programme"],
-			modele: "```" + MARQUEUR_CURSEUR + "\n\n```",
+			modele: "\n```" + MARQUEUR_CURSEUR + "\n\n```\n",
 			raccourciMarkdown: "```",
 		}),
 		insertion(medias, {
@@ -226,28 +237,28 @@ export function construireCatalogue(): ItemCatalogue[] {
 			id: "callout",
 			label: t("slash.item.callout"),
 			motsCles: ["encadré", "callout", "note", "info", "astuce", "alerte", "admonition"],
-			modele: `> [!note]\n> ${MARQUEUR_CURSEUR}`,
+			modele: `\n> [!note]\n> ${MARQUEUR_CURSEUR}\n`,
 			raccourciMarkdown: "> [!]",
 		}),
 		transformation(divers, "toggle", "> [!note]- ", {
 			id: "toggle",
 			label: t("slash.item.toggle"),
 			motsCles: ["deroulant", "dépliant", "toggle", "plier", "replier", "accordeon", "fold", "collapse"],
-			modele: `> [!note]- ${MARQUEUR_CURSEUR}\n> `,
+			modele: `\n> [!note]- ${MARQUEUR_CURSEUR}\n> \n`,
 			raccourciMarkdown: "> [!]-",
 		}),
 		insertion(divers, {
 			id: "divider",
 			label: t("slash.item.divider"),
 			motsCles: ["séparateur", "divider", "ligne", "trait", "hr", "règle"],
-			modele: `---\n${MARQUEUR_CURSEUR}`,
+			modele: `\n\n---\n\n${MARQUEUR_CURSEUR}`,
 			raccourciMarkdown: "---",
 		}),
 		insertion(divers, {
 			id: "tableau",
 			label: t("slash.item.tableau"),
 			motsCles: ["tableau", "table", "grille", "colonnes", "lignes"],
-			modele: `| ${MARQUEUR_CURSEUR} |  |\n| --- | --- |\n|  |  |`,
+			modele: `\n\n| ${MARQUEUR_CURSEUR} |  |\n| --- | --- |\n|  |  |\n\n`,
 			raccourciMarkdown: "|",
 		}),
 	];

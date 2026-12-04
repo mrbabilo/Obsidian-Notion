@@ -94,6 +94,39 @@ describe("normaliserNoeud — noms de nœuds d'Obsidian 1.15.1 vers noms abstrai
 		expect(n(["HyperMD-nouveau-venu"])).toEqual(["inconnu"]);
 	});
 
+	it("classe de ligne inconnue COMBINÉE à des classes connues → inconnu (un seul refus suffit)", () => {
+		expect(n([...CLASSES.citation, "HyperMD-nouveau-venu"])).toEqual(["inconnu"]);
+		expect(n([...CLASSES.callout, "HyperMD-a-venir"])).toEqual(["inconnu"]);
+		expect(n([...CLASSES.puce, ...CLASSES.fenceOuverture, "HyperMD-x"])).toEqual(["inconnu"]);
+		expect(n([...CLASSES.tache, "HyperMD-quote", "HyperMD-inconnu"])).toEqual(["inconnu"]);
+		expect(n(["HyperMD-hr", "HyperMD-hr-bg", "HyperMD-demain"])).toEqual(["inconnu"]);
+	});
+
+	it("les combinaisons de classes connues restent reconnues (liste des classes de ligne d'Obsidian 1.15.1)", () => {
+		// Toutes les familles de classes `HyperMD-…` lues dans app.js (avec des classes numérotées pour échantillon).
+		const familles: readonly (readonly string[])[] = [
+			["HyperMD-codeblock", "HyperMD-codeblock-bg", "HyperMD-codeblock-begin", "HyperMD-codeblock-begin-bg", "HyperMD-codeblock-end", "HyperMD-codeblock-end-bg"],
+			["HyperMD-header", "HyperMD-header-1", "HyperMD-header-6", "HyperMD-header-line", "HyperMD-header-line-2"],
+			["HyperMD-list-line", "HyperMD-list-line-3", "HyperMD-list-line-nobullet", "HyperMD-task-line"],
+			["HyperMD-quote", "HyperMD-quote-2", "HyperMD-quote-lazy", "HyperMD-callout"],
+			["HyperMD-table-1", "HyperMD-table-2", "HyperMD-table-row", "HyperMD-table-row-3", "HyperMD-table-rtl"],
+			["HyperMD-math"],
+			["HyperMD-hr", "HyperMD-hr-bg"],
+			["HyperMD-footnote"],
+		];
+		const toutes = familles.flat();
+		expect(toutes).toHaveLength(28);
+		for (const classe of toutes) {
+			expect(NOMS_ABSTRAITS, classe).toContain(n([classe])[0]);
+			expect(n([classe])[0], classe).not.toBe("inconnu");
+		}
+		// Combinaisons réelles : conteneur + bloc.
+		expect(n([...CLASSES.citation, ...CLASSES.fenceContenu])).toEqual(["citation", "code"]);
+		expect(n([...CLASSES.callout, ...CLASSES.tableau])).toEqual(["callout", "tableau"]);
+		expect(n([...CLASSES.puce, "HyperMD-task-line"])).toEqual(["liste", "paragraphe"]);
+		expect(n([...CLASSES.citation, ...CLASSES.titre(2)])).toEqual(["citation", "titre"]);
+	});
+
 	it("ne produit que des noms de la liste fermée", () => {
 		const essais = [CLASSES.fenceOuverture, CLASSES.callout, CLASSES.tableau, ["strong"], ["HyperMD-x"], []];
 		for (const classes of essais) {
@@ -187,9 +220,13 @@ describe("adapterArbre — arbre « à la Obsidian »", () => {
 		expect(resultat).toContain("code");
 	});
 
-	it("classe de ligne inconnue (dérive d'Obsidian) → inconnu", () => {
-		const etat = etatObsidian([ligne("texte", ["HyperMD-nouveau-venu"])]);
-		expect(noms(adapterArbre(etat)(2))).toContain("inconnu");
+	it("classe de ligne inconnue (dérive d'Obsidian) → inconnu, même combinée à une classe connue", () => {
+		const seule = etatObsidian([ligne("texte", ["HyperMD-nouveau-venu"])]);
+		expect(noms(adapterArbre(seule)(2))).toContain("inconnu");
+		const combinee = etatObsidian([ligne("> texte", [...CLASSES.citation, "HyperMD-nouveau-venu"])]);
+		const chaine = adapterArbre(combinee)(3);
+		expect(noms(chaine)).toContain("inconnu");
+		expect(noms(chaine)).not.toContain("citation");
 	});
 
 	it("arbre pas encore analysé à cette position → inconnu (jamais « paragraphe » par défaut)", () => {
