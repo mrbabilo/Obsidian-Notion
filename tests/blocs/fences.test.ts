@@ -390,3 +390,24 @@ describe("detecterFences — fins de ligne et robustesse", () => {
 		expect(duree).toBeLessThan(250);
 	});
 });
+
+describe("detecterFences — tous les langages (contrôle du menu slash)", () => {
+	it("renvoie aussi les fences d'autres langages et sans langage avec le jeton « tous »", () => {
+		const doc = "```js\nconst a = 1;\n```\n\n~~~\nnu\n~~~\n\n```button\nlabel: x\n```\n";
+		const trouves = detecterFences(doc, "tous");
+		expect(trouves.map((f) => f.langage)).toEqual(["js", "", "button"]);
+		expect(doc.slice(trouves[0]?.de, trouves[0]?.a)).toBe("```js\nconst a = 1;\n```");
+		expect(doc.slice(trouves[1]?.de, trouves[1]?.a)).toBe("~~~\nnu\n~~~");
+		// Sans le jeton, le comportement d'origine est inchangé.
+		expect(detecterFences(doc).map((f) => f.langage)).toEqual(["button"]);
+	});
+
+	it("garde la détection dans un callout et une fence non fermée", () => {
+		const doc = "> [!note]\n> ```py\n> x = 1\n> ```\n\ntexte\n\n```\nnon fermée\n";
+		const trouves = detecterFences(doc, "tous");
+		expect(trouves).toHaveLength(2);
+		expect(trouves[0]?.fermee).toBe(true);
+		expect(trouves[1]?.fermee).toBe(false);
+		expect(trouves[1]?.a).toBe(doc.length - 1);
+	});
+});

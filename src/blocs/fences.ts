@@ -209,9 +209,14 @@ function extraireContenu(doc: string, debut: number, fin: number, ouverte: Fence
  * Fences des langages demandés, dans l'ordre du document (offsets croissants, sans chevauchement).
  * Ne lève jamais. Les fences d'autres langages sont parcourues mais non renvoyées : leur contenu
  * ne peut donc pas être pris pour une fence de bloc.
+ *
+ * Le jeton `"tous"` renvoie **toutes** les fences, quel que soit leur langage (y compris sans langage,
+ * `langage` valant alors « ») : c'est le contrôle textuel du menu slash (`positionDansFence`), qui doit
+ * refuser tout code block même si les noms de l'arbre d'Obsidian changent.
  */
-export function detecterFences(doc: string, langages: readonly string[] = TYPES_BLOC): FenceBloc[] {
-	const demandes = new Set(langages.map((langage) => langage.toLowerCase()));
+export function detecterFences(doc: string, langages: readonly string[] | "tous" = TYPES_BLOC): FenceBloc[] {
+	const tous = langages === "tous";
+	const demandes = new Set(tous ? [] : langages.map((langage) => langage.toLowerCase()));
 	const resultat: FenceBloc[] = [];
 	let ouverte: FenceOuverte | null = null;
 
@@ -259,7 +264,7 @@ export function detecterFences(doc: string, langages: readonly string[] = TYPES_
 							indentation: prefixe.indentation,
 							langage: langageBrut.toLowerCase(),
 							langageBrut,
-							demandee: langageBrut !== "" && demandes.has(langageBrut.toLowerCase()),
+							demandee: tous || (langageBrut !== "" && demandes.has(langageBrut.toLowerCase())),
 							de: position,
 							ligneDebut: numero,
 							derniereFin: fin,
