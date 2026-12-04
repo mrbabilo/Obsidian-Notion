@@ -35,6 +35,9 @@ const INTERRUPTEURS: readonly CleBooleenne[] = [
 	"panneauProprietesReplie",
 ];
 
+/** Interrupteurs qui concernent l'extension du menu slash : leur changement la reconfigure. */
+const INTERRUPTEURS_MENU: readonly CleBooleenne[] = ["placeholderMenu"];
+
 /** Onglet de réglages minimal ; les tâches suivantes y ajoutent leurs options. */
 export class NotionFlowSettingTab extends PluginSettingTab {
 	private readonly plugin: NotionFlowPlugin;
@@ -58,6 +61,7 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 					// Un caractère vide ne déclencherait rien : retour à la valeur par défaut.
 					this.plugin.settings.caractereMenu = valeur === "" ? DEFAULT_SETTINGS.caractereMenu : valeur;
 					await this.plugin.saveSettings();
+					this.plugin.reconfigurerMenuSlash();
 				}),
 			);
 
@@ -69,6 +73,7 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 					interrupteur.setValue(this.plugin.settings[cle]).onChange(async (valeur) => {
 						this.plugin.settings[cle] = valeur;
 						await this.plugin.saveSettings();
+						if (INTERRUPTEURS_MENU.includes(cle)) this.plugin.reconfigurerMenuSlash();
 					}),
 				);
 		}

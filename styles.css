@@ -200,3 +200,145 @@
 	overflow: visible;
 	cursor: var(--cursor, default);
 }
+
+/* ── Menu slash (popover DOM custom, tâche 8b) ─────────────────────
+ * La position (left/top en coordonnées du viewport) est écrite en style en ligne par l'extension
+ * (`positionPopover`, bornée à `MARGE_POPOVER` des bords) : d'où `position: fixed`. Toutes les
+ * mesures visuelles viennent des variables d'Obsidian (thème clair et sombre, sans hex en dur).
+ */
+
+.nf-slash {
+	position: fixed;
+	z-index: var(--layer-popover);
+	display: flex;
+	flex-direction: column;
+	width: min(21rem, 90vw);
+	max-height: min(30rem, 90vh);
+	padding: var(--size-2-2);
+	overflow: hidden;
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+}
+
+/* Invisible mais mesurable : l'extension lit `offsetWidth`/`offsetHeight` avant le placement. */
+.nf-slash--invisible {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.nf-slash__liste {
+	overflow-y: auto;
+}
+
+.nf-slash__groupe {
+	padding-block: var(--size-2-1);
+}
+
+.nf-slash__entete {
+	padding: var(--size-2-1) var(--size-2-3);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+}
+
+.nf-slash__item {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding: var(--size-2-1) var(--size-2-3);
+	border-radius: var(--radius-s);
+	cursor: var(--cursor, pointer);
+}
+
+.nf-slash__item--selectionne {
+	background-color: var(--background-modifier-hover);
+}
+
+.nf-slash__coche {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+
+.nf-slash__texte {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.nf-slash__libelle {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.nf-slash__sous-libelle {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.nf-slash__raccourci {
+	flex-shrink: 0;
+	padding: 0;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--text-faint);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+}
+
+.nf-slash__vide {
+	padding: var(--size-2-2) var(--size-2-3);
+	color: var(--text-muted);
+}
+
+.nf-slash__pied {
+	display: flex;
+	justify-content: flex-end;
+	padding-top: var(--size-2-2);
+	border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.nf-slash__fermer {
+	padding: var(--size-2-1) var(--size-2-3);
+	border: none;
+	border-radius: var(--radius-s);
+	background: none;
+	box-shadow: none;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	cursor: var(--cursor, pointer);
+}
+
+.nf-slash__fermer:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.nf-slash__fermer:focus-visible {
+	outline: var(--size-2-1) solid var(--interactive-accent);
+	outline-offset: var(--size-2-1);
+}
+
+/* Région vivante : lue par les lecteurs d'écran, invisible à l'écran (hors flux, rognée). */
+.nf-slash__annonce {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* Indication fantôme d'une ligne vide (décoration de widget, tâche 8b) : décorative. */
+.nf-slash__placeholder {
+	color: var(--text-faint);
+	pointer-events: none;
+}

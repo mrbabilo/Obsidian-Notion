@@ -3,9 +3,19 @@ import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab } from "./settings";
+import { creerExtensionMenuSlash } from "./slash/extension";
+import type { Extension } from "@codemirror/state";
 
 export default class NotionFlowPlugin extends Plugin {
 	settings: NotionFlowSettings = { ...DEFAULT_SETTINGS };
+
+	/**
+	 * Extensions du menu slash, dans **le tableau** passé à `registerEditorExtension` : Obsidian lit
+	 * ce tableau à chaque (re)création d'éditeur ; pour changer de réglages, on le modifie en place
+	 * (ne pas réenregistrer : un second appel ajouterait une seconde extension) puis on appelle
+	 * `workspace.updateOptions()`, qui reconstruit les éditeurs ouverts (documentation d'Obsidian).
+	 */
+	private readonly extensionsMenu: Extension[] = [];
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -19,6 +29,27 @@ export default class NotionFlowPlugin extends Plugin {
 	 */
 	chargementExtensions(): void {
 		this.enregistrerBlocsStyles();
+		this.enregistrerMenuSlash();
+	}
+
+	/** Recrée l'extension du menu dans le tableau enregistré, puis reconstruit les éditeurs ouverts. */
+	reconfigurerMenuSlash(): void {
+		this.extensionsMenu.splice(0, this.extensionsMenu.length, this.extensionMenu());
+		this.app.workspace.updateOptions();
+	}
+
+	/** L'extension du menu pour les réglages courants (déclencheur, indication sur la ligne vide). */
+	private extensionMenu(): Extension {
+		return creerExtensionMenuSlash({
+			declencheur: this.settings.caractereMenu,
+			placeholder: this.settings.placeholderMenu,
+		});
+	}
+
+	private enregistrerMenuSlash(): void {
+		this.extensionsMenu.push(this.extensionMenu());
+		this.registerEditorExtension(this.extensionsMenu);
+		this.app.workspace.updateOptions();
 	}
 
 	/**
