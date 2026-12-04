@@ -342,3 +342,57 @@
 	color: var(--text-faint);
 	pointer-events: none;
 }
+
+/* ── Poignées de blocs (tâche 9) ──────────────────────────────────
+ * Un widget de bloc, posé au premier caractère du bloc (donc avant sa première ligne, y compris
+ * quand le live preview remplace le bloc par un widget). Le conteneur est un bloc de hauteur nulle :
+ * il ne décale ni le texte ni les lignes ; les deux boutons sont positionnés dans la marge gauche.
+ * Aucune longueur ni couleur en dur : uniquement les variables d'Obsidian.
+ */
+
+.nf-poignees {
+	position: relative;
+	display: block;
+	width: 0;
+	height: 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.nf-poignees__bouton {
+	position: absolute;
+	top: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--size-4-5);
+	height: var(--size-4-5);
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-s);
+	background: none;
+	box-shadow: none;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	line-height: 1;
+	cursor: var(--cursor, pointer);
+	pointer-events: auto;
+}
+
+.nf-poignees__bouton:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.nf-poignees__bouton:focus-visible {
+	outline: var(--size-2-1) solid var(--interactive-accent);
+	outline-offset: var(--size-2-1);
+}
+
+.nf-poignees__plus {
+	left: calc(-1 * var(--size-4-8));
+}
+
+.nf-poignees__actions {
+	left: calc(-1 * var(--size-4-4));
+}

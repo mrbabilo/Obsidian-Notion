@@ -96,12 +96,58 @@ describe("styles.css — coexistence avec le live preview", () => {
 	});
 });
 
+describe("styles.css — poignées de blocs (tâche 9)", () => {
+	/** Règles de la section des poignées, de sa marque à la fin du fichier. */
+	function reglesPoignees(): { selecteurs: string[]; declarations: string }[] {
+		const debut = css.indexOf("Poignées de blocs");
+		expect(debut, "la section des poignées a disparu").toBeGreaterThan(-1);
+		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const regles: { selecteurs: string[]; declarations: string }[] = [];
+		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			regles.push({
+				selecteurs: (correspondance[1] ?? "").split(",").map((s) => s.trim()),
+				declarations: (correspondance[2] ?? "").trim(),
+			});
+		}
+		return regles;
+	}
+
+	const regles = reglesPoignees();
+	const declarationDe = (classe: string): string =>
+		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
+
+	it("style le conteneur, ses deux boutons et leurs états", () => {
+		for (const classe of [".nf-poignees", ".nf-poignees__bouton", ".nf-poignees__plus", ".nf-poignees__actions"]) {
+			expect(declarationDe(classe), classe).not.toBe("");
+		}
+		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees__bouton:hover"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees__bouton:focus-visible"))).toBe(true);
+	});
+
+	it("ne décale pas le texte : le conteneur est un bloc de hauteur nulle, les boutons sont absolus", () => {
+		expect(declarationDe(".nf-poignees")).toMatch(/display:\s*block/);
+		expect(declarationDe(".nf-poignees")).toMatch(/height:\s*0/);
+		expect(declarationDe(".nf-poignees__bouton")).toMatch(/position:\s*absolute/);
+	});
+
+	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
+		for (const { declarations } of regles) {
+			expect(declarations).not.toContain("!important");
+			expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+			const sansVariables = declarations.replace(/var\([^)]*\)/g, "");
+			expect(sansVariables).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|em|rem)\b/);
+		}
+	});
+});
+
 describe("styles.css — menu slash (popover DOM custom, tâche 8b)", () => {
 	/** Règles de la section du menu slash, de sa marque à la fin du fichier. */
 	function reglesMenuSlash(): { selecteurs: string[]; declarations: string }[] {
 		const debut = css.indexOf(MARQUE_MENU_SLASH);
 		expect(debut, "la section du menu slash a disparu").toBeGreaterThan(-1);
-		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		// La section suivante (poignées, tâche 9) borne la lecture.
+		const fin = css.indexOf("Poignées de blocs", debut);
+		const reste = css.slice(css.indexOf("*/", debut) + 2, fin === -1 ? undefined : css.lastIndexOf("/*", fin)).replace(/\/\*[\s\S]*?\*\//g, "");
 		const regles: { selecteurs: string[]; declarations: string }[] = [];
 		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 			regles.push({

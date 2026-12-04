@@ -15,6 +15,7 @@ import type {
 	Editor,
 	EventRef,
 	MarkdownViewModeType,
+	MenuPositionDef,
 	TFile,
 	MarkdownPostProcessor,
 	MarkdownPostProcessorContext,
@@ -131,6 +132,139 @@ export class Events {
 	nombreAbonnes(name?: string): number {
 		return this.abonnes.filter((a) => name === undefined || a.name === name).length;
 	}
+}
+
+/** Réplique de `MenuItem` : les setters de l'API chaînée retiennent la valeur, `onClick` le rappel. */
+export class MenuItem {
+	titre = "";
+	icone: string | null = null;
+	section = "";
+	coche: boolean | null = null;
+	desactive = false;
+	avertissement = false;
+	etiquette = false;
+	rappel: ((evenement: MouseEvent | KeyboardEvent) => unknown) | null = null;
+
+	setTitle(titre: string | DocumentFragment): this {
+		this.titre = typeof titre === "string" ? titre : (titre.textContent ?? "");
+		return this;
+	}
+
+	setIcon(icone: string | null): this {
+		this.icone = icone;
+		return this;
+	}
+
+	setChecked(coche: boolean | null): this {
+		this.coche = coche;
+		return this;
+	}
+
+	setDisabled(desactive: boolean): this {
+		this.desactive = desactive;
+		return this;
+	}
+
+	setWarning(avertissement: boolean): this {
+		this.avertissement = avertissement;
+		return this;
+	}
+
+	setIsLabel(etiquette: boolean): this {
+		this.etiquette = etiquette;
+		return this;
+	}
+
+	onClick(rappel: (evenement: MouseEvent | KeyboardEvent) => unknown): this {
+		this.rappel = rappel;
+		return this;
+	}
+
+	setSection(section: string): this {
+		this.section = section;
+		return this;
+	}
+
+	/** Hors API réelle : simule le clic de l'utilisateur sur l'item. */
+	cliquer(evenement: MouseEvent | KeyboardEvent = new MouseEvent("click")): void {
+		this.rappel?.(evenement);
+	}
+}
+
+/**
+ * Réplique de `Menu` : elle retient les items (au lieu de les afficher) pour que les tests relisent
+ * ce que le code a construit et déclenchent un item. `showAtPosition` note le document reçu (popout).
+ */
+export class Menu extends Component {
+	readonly items: MenuItem[] = [];
+	separateurs = 0;
+	visible = false;
+	position: MenuPositionDef | null = null;
+	document: Document | null = null;
+	evenement: MouseEvent | null = null;
+	private cache: (() => unknown) | null = null;
+
+	constructor() {
+		super();
+		menus.push(this);
+	}
+
+	setNoIcon(): this {
+		return this;
+	}
+
+	setUseNativeMenu(): this {
+		return this;
+	}
+
+	addItem(construire: (item: MenuItem) => unknown): this {
+		const item = new MenuItem();
+		construire(item);
+		this.items.push(item);
+		return this;
+	}
+
+	addSeparator(): this {
+		this.separateurs++;
+		return this;
+	}
+
+	setParentElement(): this {
+		return this;
+	}
+
+	showAtMouseEvent(evenement: MouseEvent): this {
+		this.evenement = evenement;
+		this.visible = true;
+		return this;
+	}
+
+	showAtPosition(position: MenuPositionDef, doc?: Document): this {
+		this.position = position;
+		this.document = doc ?? null;
+		this.visible = true;
+		return this;
+	}
+
+	hide(): this {
+		this.visible = false;
+		this.cache?.();
+		return this;
+	}
+
+	onHide(rappel: () => unknown): void {
+		this.cache = rappel;
+	}
+
+	onHistoryBack(): void {}
+}
+
+/** Menus construits depuis le chargement du module, dans l'ordre (le test lit le dernier). */
+export const menus: Menu[] = [];
+
+/** Vide le registre des menus entre deux tests. */
+export function viderMenus(): void {
+	menus.length = 0;
 }
 
 /** Réplique de `MarkdownRenderChild` : un composant rattaché à un élément. */

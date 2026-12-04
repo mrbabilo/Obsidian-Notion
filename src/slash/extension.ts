@@ -102,8 +102,13 @@ function declencheurSaisi(tr: Transaction, declencheur: string): number | null {
 	if (ranges.length !== 1 || !main.empty) return null;
 	const tete = main.head;
 	let de: number | null = null;
-	tr.changes.iterChanges((_deAncien, _àAncienne, deNeuf, àNeuve, inséré) => {
-		if (àNeuve === tete && inséré.sliceString(0) === declencheur) de = deNeuf;
+	tr.changes.iterChanges((_deAncien, _àAncienne, deNeuf, _àNeuve, inséré) => {
+		// Le déclencheur a été saisi et le caret est juste après lui. Une frappe normale insère le
+		// seul déclencheur ; « + » insère « \n/ » ou « /\n » (le paragraphe et le déclencheur) et
+		// place le caret après le déclencheur, au milieu du texte inséré.
+		const texte = inséré.sliceString(0);
+		const index = texte.lastIndexOf(declencheur);
+		if (index >= 0 && tete === deNeuf + index + declencheur.length) de = deNeuf + index;
 	});
 	return de;
 }

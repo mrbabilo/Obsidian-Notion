@@ -208,53 +208,168 @@ function chainer(noeuds: NoeudSyntaxe[]): NoeudSyntaxe {
 	return racine;
 }
 
+/** Nœud de l'arbre tel que Lezer le présente (nom, bornes et profondeur), avant traduction. */
+interface NoeudBrut {
+	readonly name: string;
+	readonly from: number;
+	readonly to: number;
+	/** Profondeur dans le parcours : 0 pour `Document`, 1 pour ses enfants… */
+	readonly profondeur: number;
+}
+
+function positionDansDocument(pos: number, longueur: number): number {
+	return Math.min(Math.max(Number.isFinite(pos) ? Math.trunc(pos) : 0, 0), longueur);
+}
+
+/**
+ * Chaîne des nœuds abstraits à `pos`, à partir des nœuds de l'arbre qui touchent sa ligne (dans
+ * l'ordre du parcours). Sont retenus : les nœuds qui couvrent toute la ligne (conteneurs et blocs) et
+ * ceux (jetons) qui touchent `pos` (bornes incluses : le caractère juste avant ou juste après).
+ *
+ * Le parcours d'origine **élaguait** les sous-arbres d'un nœud non retenu (`return false`) : un nœud
+ * n'est donc retenu que si tous ses ancêtres le sont aussi. La profondeur de chaque nœud permet de
+ * reproduire cette règle sur une liste plate (les nœuds arrivent en pré-ordre).
+ */
+function chaineALaPosition(etat: EditorState, pos: number, bruts: readonly NoeudBrut[]): NoeudSyntaxe {
+	const doc = etat.doc;
+	const p = positionDansDocument(pos, doc.length);
+	const ligne = doc.lineAt(p);
+	const racine = noeud("document", 0, doc.length);
+
+	if (!syntaxTreeAvailable(etat, ligne.to)) {
+		return chainer([racine, noeud("inconnu", ligne.from, ligne.to)]);
+	}
+
+	const noeuds: NoeudSyntaxe[] = [racine];
+	/** Profondeur → le nœud le plus récent à cette profondeur a-t-il été retenu ? */
+	const retenus: boolean[] = [];
+	for (const n of bruts) {
+		if (n.name === "Document") continue;
+		const parentRetenu = n.profondeur <= 1 || retenus[n.profondeur - 1] === true;
+		const couvreLaLigne = n.from <= ligne.from && n.to >= ligne.to;
+		const touchePos = n.from <= p && p <= n.to;
+		const retenu = parentRetenu && (couvreLaLigne || touchePos);
+		retenus[n.profondeur] = retenu;
+		if (!retenu) continue;
+		for (const nom of normaliserNoeud(n.name)) noeuds.push(noeud(nom, n.from, n.to));
+	}
+
+	// Une ligne ordinaire n'a aucun nœud de bloc : c'est un paragraphe (inséré avant les jetons).
+	if (!noeuds.some((n) => FEUILLES.has(n.nom as NomAbstrait))) {
+		const premierJeton = noeuds.findIndex((n) => n.nom === "inline");
+		noeuds.splice(premierJeton === -1 ? noeuds.length : premierJeton, 0, noeud("paragraphe", ligne.from, ligne.to));
+	}
+
+	// Corps d'un callout : de simples lignes de citation pour Obsidian.
+	if (noeuds.some((n) => n.nom === "citation") && !noeuds.some((n) => n.nom === "callout")) {
+		if (debutCalloutAuDessus(doc, ligne.number)) {
+			const citation = noeuds.find((n) => n.nom === "citation");
+			if (citation) citation.nom = "callout";
+		}
+	}
+
+	return chainer(noeuds);
+}
+
 /**
  * Enveloppe `syntaxTree(state)` : renvoie, pour une position, la **chaîne** des nœuds abstraits qui la
- * concernent, de la racine (`document`) au plus profond. Sont retenus : les nœuds qui couvrent toute la
- * ligne de `pos` (conteneurs et blocs) et ceux (jetons) qui touchent `pos` (bornes incluses : le
- * caractère juste avant ou juste après). Ne lève jamais ; une position hors du document est ramenée dedans.
+ * concernent, de la racine (`document`) au plus profond. Ne lève jamais ; une position hors du
+ * document est ramenée dedans.
+ *
+ * Chaque lecture reparcourt l'arbre depuis sa racine (le parcours de Lezer commence au début du
+ * document) : parfait pour une lecture ponctuelle — le menu slash en fait deux ou trois —, pas pour
+ * lire les lignes d'un bloc long, d'où {@link adapterArbreEnSerie}.
  */
 export function adapterArbre(state: EditorState): (pos: number) => NoeudSyntaxe {
 	const arbre = syntaxTree(state);
 	const doc = state.doc;
 
 	return (pos: number): NoeudSyntaxe => {
-		const p = Math.min(Math.max(Number.isFinite(pos) ? Math.trunc(pos) : 0, 0), doc.length);
+		const p = positionDansDocument(pos, doc.length);
 		const ligne = doc.lineAt(p);
-		const racine = noeud("document", 0, doc.length);
-
-		if (!syntaxTreeAvailable(state, ligne.to)) {
-			return chainer([racine, noeud("inconnu", ligne.from, ligne.to)]);
-		}
-
-		const noeuds: NoeudSyntaxe[] = [racine];
+		// Une ligne vide porte un nœud de longueur nulle, où `resolve` n'entre pour aucun `side` :
+		// d'où le parcours de la ligne entière.
+		const bruts: NoeudBrut[] = [];
+		let profondeur = -1;
 		arbre.iterate({
 			from: ligne.from,
 			to: ligne.to,
 			enter: (n) => {
-				if (n.name === "Document") return undefined;
-				const couvreLaLigne = n.from <= ligne.from && n.to >= ligne.to;
-				const touchePos = n.from <= p && p <= n.to;
-				if (!couvreLaLigne && !touchePos) return false;
-				for (const nom of normaliserNoeud(n.name)) noeuds.push(noeud(nom, n.from, n.to));
+				profondeur++;
+				if (n.name !== "Document") bruts.push({ name: n.name, from: n.from, to: n.to, profondeur });
 				return undefined;
 			},
+			leave: () => {
+				profondeur--;
+			},
 		});
+		return chaineALaPosition(state, p, bruts);
+	};
+}
 
-		// Une ligne ordinaire n'a aucun nœud de bloc : c'est un paragraphe (inséré avant les jetons).
-		if (!noeuds.some((n) => FEUILLES.has(n.nom as NomAbstrait))) {
-			const premierJeton = noeuds.findIndex((n) => n.nom === "inline");
-			noeuds.splice(premierJeton === -1 ? noeuds.length : premierJeton, 0, noeud("paragraphe", ligne.from, ligne.to));
-		}
+/** Nombre de lignes d'une fenêtre de la lecture en série. */
+const TAILLE_FENETRE = 256;
 
-		// Corps d'un callout : de simples lignes de citation pour Obsidian.
-		if (noeuds.some((n) => n.nom === "citation") && !noeuds.some((n) => n.nom === "callout")) {
-			if (debutCalloutAuDessus(doc, ligne.number)) {
-				const citation = noeuds.find((n) => n.nom === "citation");
-				if (citation) citation.nom = "callout";
-			}
-		}
+/**
+ * Comme {@link adapterArbre}, pour lire **beaucoup de positions d'un même état** — les lignes d'un
+ * bloc (poignées, drag). L'arbre y est lu par fenêtres de lignes : un seul parcours par fenêtre,
+ * gardé en mémoire pour cet arbre (un changement de document donne un autre arbre, donc une autre
+ * lecture). Position par position, le résultat est celui d'`adapterArbre`.
+ */
+export function adapterArbreEnSerie(state: EditorState): (pos: number) => NoeudSyntaxe {
+	const arbre = syntaxTree(state);
+	const doc = state.doc;
+	/** Index de fenêtre → nœuds de chaque ligne, dans l'ordre du parcours. */
+	const fenetres = new Map<number, Map<number, NoeudBrut[]>>();
 
-		return chainer(noeuds);
+	/** Parcourt une fenêtre de lignes une fois et range chaque nœud sous toutes les lignes qu'il touche. */
+	const lire = (index: number): Map<number, NoeudBrut[]> => {
+		const premiere = index * TAILLE_FENETRE + 1;
+		const derniere = Math.min(premiere + TAILLE_FENETRE - 1, doc.lines);
+		const de = doc.line(premiere).from;
+		const à = doc.line(derniere).to;
+		const lues = new Map<number, NoeudBrut[]>();
+		// Intersection des lignes touchées par la chaîne d'ancêtres : `iterate({from, to})` n'entre dans
+		// un nœud que si tous ses ancêtres touchent la ligne aussi ; la lecture en série doit donc
+		// n'attribuer un nœud à une ligne que si cette intersection la contient (voir le test
+		// d'équivalence, jeton qui déborde de sa ligne).
+		const bornes: Array<readonly [number, number]> = [];
+		let profondeur = -1;
+		arbre.iterate({
+			from: de,
+			to: à,
+			enter: (n) => {
+				profondeur++;
+				const parent = bornes.at(-1) ?? ([1, doc.lines] as const);
+				const premier = doc.lineAt(Math.min(Math.max(n.from, 0), doc.length)).number;
+				const dernier = doc.lineAt(Math.min(Math.max(n.to, 0), doc.length)).number;
+				const b = [Math.max(parent[0], premier), Math.min(parent[1], dernier)] as const;
+				bornes.push(b);
+				if (n.name !== "Document" && b[0] <= b[1]) {
+					const brut = { name: n.name, from: n.from, to: n.to, profondeur };
+					for (let numero = Math.max(b[0], premiere); numero <= Math.min(b[1], derniere); numero++) {
+						const bruts = lues.get(numero);
+						if (bruts) bruts.push(brut);
+						else lues.set(numero, [brut]);
+					}
+				}
+				return undefined;
+			},
+			leave: () => {
+				bornes.pop();
+				profondeur--;
+			},
+		});
+		fenetres.set(index, lues);
+		return lues;
+	};
+
+	return (pos: number): NoeudSyntaxe => {
+		const p = positionDansDocument(pos, doc.length);
+		const ligne = doc.lineAt(p);
+		const index = Math.floor((ligne.number - 1) / TAILLE_FENETRE);
+		const bruts = (fenetres.get(index) ?? lire(index)).get(ligne.number);
+		// Ligne sans nœud dans sa fenêtre : un paragraphe, comme pour la lecture simple.
+		return chaineALaPosition(state, p, bruts ?? []);
 	};
 }

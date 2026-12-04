@@ -7,7 +7,7 @@ export interface NotionFlowSettings {
 	caractereMenu: string;
 	/** Indication affichée sur une ligne vide pour rappeler le menu. */
 	placeholderMenu: boolean;
-	/** Poignées de déplacement devant les blocs. */
+	/** Poignées « + » et « … » au survol des blocs. */
 	poigneesActivees: boolean;
 	/** Barre d'outils au-dessus du texte sélectionné. */
 	toolbarSelection: boolean;
@@ -54,6 +54,9 @@ const INTERRUPTEURS: readonly CleBooleenne[] = [
 /** Interrupteurs qui concernent l'extension du menu slash : leur changement la reconfigure. */
 const INTERRUPTEURS_MENU: readonly CleBooleenne[] = ["placeholderMenu"];
 
+/** Interrupteurs qui concernent l'extension des poignées : leur changement la reconfigure. */
+const INTERRUPTEURS_POIGNEES: readonly CleBooleenne[] = ["poigneesActivees"];
+
 /** Onglet de réglages minimal ; les tâches suivantes y ajoutent leurs options. */
 export class NotionFlowSettingTab extends PluginSettingTab {
 	private readonly plugin: NotionFlowPlugin;
@@ -90,6 +93,7 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 						this.plugin.settings[cle] = valeur;
 						await this.plugin.saveSettings();
 						if (INTERRUPTEURS_MENU.includes(cle)) this.plugin.reconfigurerMenuSlash();
+						if (INTERRUPTEURS_POIGNEES.includes(cle)) this.plugin.reconfigurerPoignees();
 					}),
 				);
 		}

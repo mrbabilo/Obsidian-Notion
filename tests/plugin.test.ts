@@ -8,6 +8,7 @@ import { TYPES_BLOC } from "../src/blocs/types";
 import { DEFAULT_SETTINGS } from "../src/settings";
 import { t } from "../src/i18n";
 import { FACET_REGLAGES, type ReglagesMenuSlash } from "../src/slash/extension";
+import { FACET_POIGNEES, type ReglagesPoignees } from "../src/poignees/extension";
 import { controlesReglages, creerApp, enregistrementsDe, messagesNotices, viderNotices } from "./mocks/obsidian";
 
 // Même comportement que le vrai `rendreBloc`, mais observable : un gestionnaire neutralisé ne doit pas l'appeler.
@@ -112,6 +113,19 @@ describe("NotionFlowPlugin", () => {
 		plugin.settings.placeholderMenu = false;
 		plugin.reconfigurerMenuSlash();
 		expect(facetDe()).toEqual({ declencheur: ";", placeholder: false });
+	});
+
+	it("le réglage des poignées atteint son facet, y compris après reconfiguration", async () => {
+		const { plugin } = creerPluginAvecMenu();
+		await plugin.saveData({ poigneesActivees: false });
+		await plugin.onload();
+		const facetDe = (): ReglagesPoignees => EditorState.create({ extensions: enregistrementsDe(plugin).extensions }).facet(FACET_POIGNEES);
+		expect(facetDe()).toEqual({ activees: false });
+		plugin.settings.poigneesActivees = true;
+		plugin.reconfigurerPoignees();
+		expect(facetDe()).toEqual({ activees: true });
+		// Le tableau reste unique : une reconfiguration ne duplique pas l'enregistrement.
+		expect(enregistrementsDe(plugin).extensions).toHaveLength(1);
 	});
 });
 

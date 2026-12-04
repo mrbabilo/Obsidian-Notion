@@ -3,13 +3,14 @@ import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import {
 	adapterArbre,
+	adapterArbreEnSerie,
 	classesDuNom,
 	debutCalloutAuDessus,
 	NOMS_ABSTRAITS,
 	normaliserNoeud,
 	type NoeudSyntaxe,
 } from "../../src/arbre/adaptateur";
-import { CLASSES, debutDeLigne, etatObsidian, ligne, nomObsidian } from "./arbre-obsidian";
+import { CLASSES, debutDeLigne, etatObsidian, etatObsidianVivant, ligne, nomObsidian, type LigneSpec } from "./arbre-obsidian";
 
 /** Noms de la chaîne, de la racine au bout. */
 function noms(racine: NoeudSyntaxe): string[] {
@@ -247,6 +248,69 @@ describe("adapterArbre — arbre « à la Obsidian »", () => {
 	it("document vide", () => {
 		const etat = etatObsidian([ligne("")]);
 		expect(noms(adapterArbre(etat)(0))).toEqual(["document", "paragraphe"]);
+	});
+});
+
+describe("adapterArbreEnSerie — lecture en série du même état", () => {
+	/*
+	 * `adapterArbre` relit l'arbre depuis sa racine à chaque position (le parcours de Lezer part du
+	 * début du document) : très bien pour une lecture ponctuelle (le menu slash en fait deux ou trois),
+	 * pas pour lire les lignes d'un bloc long. La lecture en série relit l'arbre par fenêtres de lignes
+	 * et doit rendre, position par position, exactement la même chaîne.
+	 */
+	const documents: readonly (readonly LigneSpec[] | string)[] = [
+		[
+			ligne("> [!note] T", CLASSES.callout),
+			ligne("> corps", CLASSES.citation),
+			ligne(""),
+			ligne("```js", CLASSES.fenceOuverture),
+			ligne("", CLASSES.fenceContenu),
+			ligne("let **a**", CLASSES.fenceContenu, [{ de: 4, a: 10, classes: ["strong"] }]),
+			ligne("```", CLASSES.fenceFermeture),
+			ligne("- un **gras**", CLASSES.puce, [{ de: 6, a: 12, classes: ["strong"] }]),
+			ligne("    indenté", undefined, [{ de: 4, a: 11, classes: ["hmd-indented-code"] }]),
+			ligne(" HyperMD-à-venir ", ["HyperMD-nouveau-venu"]),
+		],
+		"---\ntitre: x\n---\n\n# Titre\n\n> [!note]- replié\n> corps\n> suite\n\n- a\n  - b\n    suite\n\n```js\nx\n\ny\n```\n| a |\n| - |\n",
+		"",
+	];
+
+	it("donne, position par position, la même chaîne que adapterArbre", () => {
+		for (const document of documents) {
+			const etat = typeof document === "string" ? etatObsidianVivant(document) : etatObsidian(document);
+			const simple = adapterArbre(etat);
+			const serie = adapterArbreEnSerie(etat);
+			for (let pos = 0; pos <= etat.doc.length; pos++) expect(serie(pos), `position ${pos}`).toEqual(simple(pos));
+			// Une seconde passe relit le cache : même réponse.
+			expect(serie(etat.doc.length)).toEqual(simple(etat.doc.length));
+		}
+	});
+
+	it("sans langage (arbre absent) : « inconnu », comme la lecture simple", () => {
+		const etat = EditorState.create({ doc: "texte\n```\ncode\n```" });
+		expect(adapterArbreEnSerie(etat)(8)).toEqual(adapterArbre(etat)(8));
+		expect(adapterArbreEnSerie(etat)(8)).toMatchObject({ nom: "document", enfants: [{ nom: "inconnu" }] });
+	});
+
+	it("une position hors document est ramenée dedans, sans exception", () => {
+		const serie = adapterArbreEnSerie(etatObsidian([ligne("abc")]));
+		expect(() => serie(-5)).not.toThrow();
+		expect(serie(999)).toEqual(adapterArbre(etatObsidian([ligne("abc")]))(999));
+	});
+
+	it("coût : lire 2 000 lignes d'un même état ne coûte pas 2 000 parcours de l'arbre", () => {
+		const lignes = Array.from({ length: 2000 }, (_, i) => ligne(`ligne ${i}`, i % 3 === 0 ? CLASSES.puce : i % 3 === 1 ? CLASSES.fenceContenu : undefined));
+		const etat = etatObsidian(lignes);
+		const serie = adapterArbreEnSerie(etat);
+		const debut = performance.now();
+		let lues = 0;
+		for (let numero = 1; numero <= etat.doc.lines; numero++) {
+			lues += serie(etat.doc.line(numero).from).enfants.length;
+		}
+		const duree = performance.now() - debut;
+		expect(lues).toBeGreaterThan(1000);
+		// Large : un parcours par fenêtre, pas un par ligne (la lecture simple met plus de 100 ms ici).
+		expect(duree).toBeLessThan(20);
 	});
 });
 

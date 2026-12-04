@@ -3,6 +3,7 @@ import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
+import { creerExtensionPoignees } from "./poignees/extension";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import type { Extension } from "@codemirror/state";
 
@@ -10,12 +11,12 @@ export default class NotionFlowPlugin extends Plugin {
 	settings: NotionFlowSettings = { ...DEFAULT_SETTINGS };
 
 	/**
-	 * Extensions du menu slash, dans **le tableau** passé à `registerEditorExtension` : Obsidian lit
-	 * ce tableau à chaque (re)création d'éditeur ; pour changer de réglages, on le modifie en place
-	 * (ne pas réenregistrer : un second appel ajouterait une seconde extension) puis on appelle
+	 * Extensions d'éditeur, dans **le tableau** passé à `registerEditorExtension` : Obsidian lit ce
+	 * tableau à chaque (re)création d'éditeur ; pour changer de réglages, on le modifie en place (ne
+	 * pas réenregistrer : un second appel ajouterait une seconde extension) puis on appelle
 	 * `workspace.updateOptions()`, qui reconstruit les éditeurs ouverts (documentation d'Obsidian).
 	 */
-	private readonly extensionsMenu: Extension[] = [];
+	private readonly extensionsEditeur: Extension[] = [];
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -25,17 +26,32 @@ export default class NotionFlowPlugin extends Plugin {
 
 	/**
 	 * Point d'accroche des tâches suivantes : c'est ici que s'enregistrent les
-	 * extensions CodeMirror et les processeurs de blocs. Vide au squelette.
+	 * extensions CodeMirror et les processeurs de blocs.
 	 */
 	chargementExtensions(): void {
 		this.enregistrerBlocsStyles();
-		this.enregistrerMenuSlash();
+		this.enregistrerExtensions();
 	}
 
-	/** Recrée l'extension du menu dans le tableau enregistré, puis reconstruit les éditeurs ouverts. */
-	reconfigurerMenuSlash(): void {
-		this.extensionsMenu.splice(0, this.extensionsMenu.length, this.extensionMenu());
+	/** Recrée les extensions d'éditeur dans le tableau enregistré, puis reconstruit les éditeurs ouverts. */
+	private reconfigurerEditeur(): void {
+		this.extensionsEditeur.splice(0, this.extensionsEditeur.length, ...this.extensionsCourantes());
 		this.app.workspace.updateOptions();
+	}
+
+	/** Un réglage du menu change : le menu et les poignées (qui lisent son déclencheur) sont recréés. */
+	reconfigurerMenuSlash(): void {
+		this.reconfigurerEditeur();
+	}
+
+	/** Un réglage des poignées change : le menu est recréé aussi, le tableau reste unique. */
+	reconfigurerPoignees(): void {
+		this.reconfigurerEditeur();
+	}
+
+	/** Les extensions d'éditeur pour les réglages courants. */
+	private extensionsCourantes(): Extension[] {
+		return [this.extensionMenu(), this.extensionPoignees()];
 	}
 
 	/** L'extension du menu pour les réglages courants (déclencheur, indication sur la ligne vide). */
@@ -46,9 +62,14 @@ export default class NotionFlowPlugin extends Plugin {
 		});
 	}
 
-	private enregistrerMenuSlash(): void {
-		this.extensionsMenu.push(this.extensionMenu());
-		this.registerEditorExtension(this.extensionsMenu);
+	/** L'extension des poignées pour les réglages courants. */
+	private extensionPoignees(): Extension {
+		return creerExtensionPoignees({ activees: this.settings.poigneesActivees });
+	}
+
+	private enregistrerExtensions(): void {
+		this.extensionsEditeur.push(...this.extensionsCourantes());
+		this.registerEditorExtension(this.extensionsEditeur);
 		this.app.workspace.updateOptions();
 	}
 
