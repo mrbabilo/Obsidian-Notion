@@ -162,3 +162,41 @@
 .nf-rating--interactif[aria-busy="true"] {
 	cursor: progress;
 }
+
+/* ── Coexistence avec le live preview d'Obsidian ─────────────────────
+ * En live preview, Obsidian rend lui-même nos blocs dans un widget
+ * `div.cm-preview-code-block.cm-embed-block.cm-lang-<type>` : les styles `nf-*` ci-dessus s'y
+ * appliquent déjà. Ces classes ne sont pas une API publique d'Obsidian : si elles changent, les
+ * règles ci-dessous ne s'appliquent plus et les blocs gardent leur style d'origine, sans erreur.
+ *
+ * Au survol, Obsidian pose sur le widget un contour, `overflow: hidden` et `cursor: text` (sa règle
+ * `.cm-embed-block:not(...):hover`, spécificité de cinq classes). `overflow: hidden` rogne l'anneau
+ * de focus d'un bouton ou d'une étoile collé au bord, et le curseur « texte » s'affiche autour des
+ * contrôles. On rétablit les deux avec une spécificité supérieure, et on garde une petite marge
+ * intérieure au cas où un thème imposerait de nouveau un rognage.
+ * Aucune valeur en dur : seulement des variables d'Obsidian.
+ */
+
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-button,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-card,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-label,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-rating {
+	padding: var(--size-2-1);
+}
+
+/* Blocs pleine largeur : le bouton natif « Modifier ce bloc » (en haut à droite, au survol) ne
+ * doit pas passer sur le titre d'une carte ni sur la valeur d'une progression. */
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-card,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress {
+	padding-inline-end: var(--size-4-9);
+}
+
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-button.cm-embed-block:hover,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-card.cm-embed-block:hover,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-label.cm-embed-block:hover,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress.cm-embed-block:hover,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-rating.cm-embed-block:hover {
+	overflow: visible;
+	cursor: var(--cursor, default);
+}
