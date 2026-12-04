@@ -48,3 +48,11 @@ export interface ItemCatalogue extends ItemMenu {
 	/** Sous-libellé affiché quand l'item agit comme une transformation du bloc courant (« Transformer en »). */
 	categorieTransformer?: string;
 }
+
+/** Item prêt à afficher : le catalogue annoté pour le bloc courant (`annoterItems`, `etat-filtre.ts`). */
+export type ItemAnnote<T extends ItemCatalogue = ItemCatalogue> = T & {
+	/** Coche ✓ : c'est le type du bloc courant. */
+	coche: boolean;
+	/** Sous-libellé : « Transformer en » pour une transformation du bloc courant, sinon le nom de groupe. */
+	sousLibelle: string;
+};
