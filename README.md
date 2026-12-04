@@ -24,7 +24,13 @@ Plugin Obsidian « façon Notion » : édition fluide (menu slash riche, poigné
 - **Le conflit est symétrique.** Il dépend de l'ordre de chargement des plugins : si l'autre plugin se charge **après** Notion Flow, c'est lui qui échoue, et Notion Flow ne peut pas le détecter. Le plugin qui échoue peut laisser son post-processeur de lecture enregistré (Obsidian l'ajoute avant de constater le conflit) : en lecture, **les deux** plugins peuvent alors agir sur le même bloc. Le résultat n'est donc pas garanti : la recommandation est de n'activer **qu'un seul plugin par langage de bloc**.
 - **Casse du langage.** Obsidian ne rend un bloc que si le langage est écrit en minuscules (```` ```Button ```` reste du code brut).
 
-## Licences des codes repris
+## Licences
+
+- Le plugin est publié sous licence **MIT** (`LICENSE`).
+- **Un seul fichier est sous MPL-2.0** : `src/slash/filtre.ts`, portage d'un algorithme d'appflowy-editor. Origine, modifications et texte de la licence : [NOTICE-MPL.md](NOTICE-MPL.md).
+- **Aucun code sous AGPL-3.0** n'est repris.
+
+### Codes repris
 
 - AFFiNE (front) : MIT — attribution dans ce README.
 - appflowy-editor : dual AGPL-3.0 / MPL-2.0 — fichiers repris **sous MPL-2.0**, en-têtes conservés, modifications publiées.
