@@ -13,6 +13,8 @@ Avant d'implémenter, chercher un piège connu : `babilObrain/SavoirIA/Index.md`
 
 <!-- une ligne par règle -->
 
+- Chaque tâche implémentée met à jour `CHANGELOG.md` (entrée en français sous « [Non publié] ») dans son commit final.
+
 ## Vérification
 
 <!-- une ligne par commande de vérification (lint, typecheck, tests) : l'agent les
