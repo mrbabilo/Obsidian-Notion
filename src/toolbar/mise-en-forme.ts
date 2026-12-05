@@ -18,6 +18,9 @@
 /** Marque du lien : ouverture et fermeture insérées autour du texte de la sélection. */
 export const MARQUE_LIEN = { ouverture: "[", fermeture: "](https://)" } as const;
 
+/** Séparateur entre le texte du lien et son adresse : `](` — le caret du texte avance de sa longueur. */
+const SEPARATEUR_LIEN = "](";
+
 /** Adresse provisoire d'un nouveau lien, sélectionnée après l'insertion pour être remplacée. */
 const ADRESSE_PROVISOIRE = "https://";
 
@@ -93,6 +96,6 @@ export function planLien(contexte: ContexteSelection): PlanFormat | null {
 		return { de: début, à: fin, texte, caretDe: début, caretÀ: début + texte.length };
 	}
 	const inséré = MARQUE_LIEN.ouverture + texte + MARQUE_LIEN.fermeture;
-	const caretDe = de + MARQUE_LIEN.ouverture.length + texte.length + 2;
+	const caretDe = de + MARQUE_LIEN.ouverture.length + texte.length + SEPARATEUR_LIEN.length;
 	return { de, à: de + texte.length, texte: inséré, caretDe, caretÀ: caretDe + ADRESSE_PROVISOIRE.length };
 }

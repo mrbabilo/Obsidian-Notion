@@ -66,6 +66,9 @@ export function positionToolbar(
 	const top = auDessus ? rect.top - MARGE - HAUTEUR_TOOLBAR : rect.bottom + MARGE;
 	const centre = rect.left + (rect.largeur ?? 0) / 2 - largeurToolbar / 2;
 	const leftPlancher = MARGE_LATERALE;
+	// Toolbar plus large que la fenêtre : le plafond naturel serait négatif — elle est calée à la
+	// marge gauche et déborde à droite (jamais de position négative ; ne se voit qu'aux très petits
+	// panneaux, cas épinglé par un test).
 	const leftPlafond = Math.max(leftPlancher, largeurEditor - largeurToolbar - MARGE_LATERALE);
 	return { top: borne(top, MARGE, crête), left: borne(centre, leftPlancher, leftPlafond) };
 }

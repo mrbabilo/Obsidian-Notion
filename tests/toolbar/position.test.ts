@@ -70,6 +70,22 @@ const CAS: readonly Cas[] = [
 		attendu: { top: 300 - MARGE - HAUTEUR_TOOLBAR, left: 100 + 100 - 50 },
 	},
 	{
+		nom: "exactement au bord haut (place juste suffisante) : au-dessus, collée à la marge — écart nul avec la sélection",
+		rect: { top: MARGE + HAUTEUR_TOOLBAR, left: 300, bottom: MARGE + HAUTEUR_TOOLBAR + 20, right: 360 },
+		hauteurEditor: 600,
+		largeurEditor: 900,
+		largeurToolbar: 200,
+		attendu: { top: MARGE, left: 200 },
+	},
+	{
+		nom: "toolbar plus large que la fenêtre : calée à la marge gauche (déborde à droite, jamais de position négative)",
+		rect: { top: 200, left: 10, bottom: 220, right: 20 },
+		hauteurEditor: 600,
+		largeurEditor: 300,
+		largeurToolbar: 400,
+		attendu: { top: 200 - MARGE - HAUTEUR_TOOLBAR, left: MARGE_LATERALE },
+	},
+	{
 		nom: "les deux côtés manquent (éditeur trop petit) : la toolbar reste dans la zone, côté le plus spacieux",
 		rect: { top: 8, left: 100, bottom: 20, right: 140 },
 		hauteurEditor: 44,

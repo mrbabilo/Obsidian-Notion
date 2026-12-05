@@ -1,5 +1,5 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { t } from "../../../src/i18n";
 import { creerExtensionToolbar } from "../../../src/toolbar/extension";
@@ -224,6 +224,33 @@ describe("toolbar — fermetures", () => {
 		await placée(vue);
 		expect(boite.style.top).not.toBe(topInitial);
 	});
+
+	it("sélection plus rendue (coordonnées nulles) : la toolbar ferme", async () => {
+		const vue = creer("Premier\nDeuxième");
+		fixerEditeur(vue);
+		vue.coordsAtPos = () => ({ left: 150, right: 210, top: 300, bottom: 320 });
+		sélectionner(vue, 0, 7);
+		await placée(vue);
+		// La sélection sort de la zone rendue (défilement…) : `coordsAtPos` ne rend plus rien.
+		vue.coordsAtPos = () => null;
+		vue.dispatch({});
+		await attendreMesure(vue);
+		expect(toolbar(vue)).toBeNull();
+	});
+});
+
+describe("toolbar — identifiant unique", () => {
+	it("deux affichages successifs portent deux identifiants différents", () => {
+		const vue = creer("Premier\nDeuxième");
+		sélectionner(vue, 0, 7);
+		const premier = toolbar(vue)?.id;
+		touche(vue, "Escape");
+		sélectionner(vue, 0, 7);
+		const second = toolbar(vue)?.id;
+		expect(premier).toMatch(/^nf-toolbar-\d+$/);
+		expect(second).toMatch(/^nf-toolbar-\d+$/);
+		expect(second).not.toBe(premier);
+	});
 });
 
 describe("toolbar — n'apparaît pas où la mise en forme n'a pas de sens", () => {
@@ -251,6 +278,26 @@ describe("toolbar — n'apparaît pas où la mise en forme n'a pas de sens", () 
 		]);
 		sélectionner(vue, vue.state.doc.line(2).from, vue.state.doc.line(2).to);
 		expect(toolbar(vue)).toBeNull();
+	});
+});
+
+describe("toolbar — code inline dans un paragraphe", () => {
+	// « voir `code` ici » : backticks aux positions 5 et 10, jeton `inline-code` sur « code » (6→10).
+	const ligneCodeInline = ligne("voir `code` ici", undefined, [{ de: 6, a: 10, classes: ["inline-code"] }]);
+
+	it("pas de toolbar quand la sélection commence dans un span de code inline", () => {
+		const vue = creer([ligneCodeInline]);
+		// L'adaptateur traduit le jeton `inline-code` en nœud `code` : refus, comme un fence.
+		sélectionner(vue, 6, 14);
+		expect(toolbar(vue)).toBeNull();
+	});
+
+	it("la sélection n'est jugée qu'à son début : hors du code inline, la toolbar s'affiche même si elle y mord (épinglé : des marqueurs appliqués ici seraient rendus littéralement — à trancher en v1.x)", () => {
+		const vue = creer([ligneCodeInline]);
+		// Le début (position 5, backtick d'ouverture) ne touche pas le jeton (6→10) : autorisée,
+		// alors que la sélection s'étend jusqu'après le code. Choix implicite épinglé, non corrigé.
+		sélectionner(vue, 5, 14);
+		expect(toolbar(vue)).not.toBeNull();
 	});
 });
 
@@ -300,14 +347,30 @@ describe("toolbar — document de l'éditeur (fenêtre popout)", () => {
 });
 
 describe("toolbar — destruction", () => {
-	it("décharger l'éditeur retire la toolbar et ses écouteurs : aucun résidu", () => {
-		const vue = creer("Premier\nDeuxième");
-		sélectionner(vue, 0, 7);
-		expect(toolbar(vue)).not.toBeNull();
-		vue.destroy();
-		expect(document.querySelector(".nf-toolbar")).toBeNull();
-		// Les écouteurs du document sont partis avec la vue : une pression hors d'elle ne recrée rien.
-		document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-		expect(document.querySelector(".nf-toolbar")).toBeNull();
+	it("décharger l'éditeur retire la toolbar et l'écouteur document, posé puis retiré à l'identique", () => {
+		// Espions posés avant la création (transparents : les appels réels passent au travers).
+		const ajouts = vi.spyOn(document, "addEventListener");
+		const retraits = vi.spyOn(document, "removeEventListener");
+		try {
+			const vue = creer("Premier\nDeuxième");
+			sélectionner(vue, 0, 7);
+			expect(toolbar(vue)).not.toBeNull();
+			// L'écouteur posé à l'ouverture : `mousedown`, en capture, sur le document de l'éditeur.
+			const pose = ajouts.mock.calls.find(([type, , options]) => type === "mousedown" && options === true);
+			if (!pose) throw new Error("l'écouteur mousedown en capture n'a jamais été posé sur le document");
+			const écouteur = pose[1];
+			vue.destroy();
+			// Le retrait emploie exactement les mêmes arguments (même fonction, même capture) :
+			// sinon l'écouteur en capture retient la vue — et tout son éditeur — pour la vie du
+			// document, la fuite réelle qu'aucune assertion d'élément ne détecte.
+			expect(retraits).toHaveBeenCalledWith("mousedown", écouteur, true);
+			expect(document.querySelector(".nf-toolbar")).toBeNull();
+			// Second rideau : une pression hors d'elle après destruction ne recrée rien.
+			document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+			expect(document.querySelector(".nf-toolbar")).toBeNull();
+		} finally {
+			ajouts.mockRestore();
+			retraits.mockRestore();
+		}
 	});
 });

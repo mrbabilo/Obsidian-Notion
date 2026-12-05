@@ -70,6 +70,26 @@ describe("planEnveloppement — déballer (bascule)", () => {
 	});
 });
 
+describe("planEnveloppement — cas définis par le code, épinglés (décision v1.x)", () => {
+	it("une sélection multi-lignes reçoit une seule paire de marqueurs", () => {
+		expect(planEnveloppement(contexte("deux\nmots", 3), "**")).toEqual({
+			de: 3,
+			à: 12,
+			texte: "**deux\nmots**",
+			caretDe: 5,
+			caretÀ: 14,
+		});
+	});
+
+	it("les espaces aux bords ne sont pas tronqués (épinglé : `** mot **` ne rend pas gras en CommonMark/Obsidian — comportement observé, à trancher en v1.x)", () => {
+		expect(planEnveloppement(contexte(" mot ", 4), "**")?.texte).toBe("** mot **");
+	});
+
+	it("le code multi-lignes est enveloppé de backticks simples, sans fence (épinglé : ne crée pas un bloc de code — à trancher en v1.x)", () => {
+		expect(planEnveloppement(contexte("deux\nmots", 0), "`")?.texte).toBe("`deux\nmots`");
+	});
+});
+
 describe("planEnveloppement — refus", () => {
 	it("une sélection vide ne s'enveloppe pas : plan nul", () => {
 		expect(planEnveloppement(contexte("", 0), "**")).toBeNull();
