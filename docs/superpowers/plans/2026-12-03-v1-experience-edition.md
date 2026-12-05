@@ -61,11 +61,11 @@
 **Interfaces :**
 - Produit : `t(cle: string): string` ; `DEFAULT_SETTINGS: NotionFlowSettings` (`caractereMenu: "/"`, `placeholderMenu: true`, `poigneesActivees: true`, `toolbarSelection: true`, `panneauProprietesReplie: false`) ; `NotionFlowPlugin extends Plugin` avec `chargementExtensions()` vide.
 
-- [ ] **Step 1 : test des chaînes** — `t("menu.titre")` non vide ; `t("cle.inexistante")` renvoie la clé.
-- [ ] **Step 2 : `npx vitest run tests/i18n.test.ts`** — FAIL (module absent).
-- [ ] **Step 3 : implémenter** i18n, settings, manifest (`name: "Notion Flow"`), main.ts, configs, **`LICENSE` MIT**.
-- [ ] **Step 4 : `npx vitest run` + build** — PASS ; `test -f LICENSE` OK ; `grep -c "@codemirror/state" esbuild.config.mjs` ≥ 1.
-- [ ] **Step 5 : commit** — `feat: squelette du plugin, LICENSE, chaînes françaises, réglages`
+- [x] **Step 1 : test des chaînes** — `t("menu.titre")` non vide ; `t("cle.inexistante")` renvoie la clé.
+- [x] **Step 2 : `npx vitest run tests/i18n.test.ts`** — FAIL (module absent).
+- [x] **Step 3 : implémenter** i18n, settings, manifest (`name: "Notion Flow"`), main.ts, configs, **`LICENSE` MIT**.
+- [x] **Step 4 : `npx vitest run` + build** — PASS ; `test -f LICENSE` OK ; `grep -c "@codemirror/state" esbuild.config.mjs` ≥ 1.
+- [x] **Step 5 : commit** — `feat: squelette du plugin, LICENSE, chaînes françaises, réglages`
 
 ### Tâche 2 : registre des blocs stylés (parsing + validation)
 
@@ -74,11 +74,11 @@
 **Interfaces :**
 - Produit : `type TypeBloc = "button" | "card" | "label" | "progress" | "rating"` ; `parseBloc(type, yaml: string): Resultat<BlocConfig, ErreurBloc>` — button → `label`, `actions: ActionBouton[]` ; card → `titre?`, `image?` ; progress/rating → `propriete` (rating → `max?`, défaut 5) ; label → `texte`, `couleur?` ; `ActionBouton = {type: "command"|"url"|"open"|"insert", valeur}` ; `ErreurBloc = {message, details?}`.
 
-- [ ] **Step 1 : tests** — button complet valide ; sans label → erreur lisible ; action inconnue → erreur ; **YAML cassé → `ErreurBloc`, aucune exception** ; `rating` sans `max` → défaut 5.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `registre.ts` (js-yaml wrappé).
-- [ ] **Step 4 : run** — PASS.
-- [ ] **Step 5 : commit** — `feat: registre des blocs stylés (parsing et validation)`
+- [x] **Step 1 : tests** — button complet valide ; sans label → erreur lisible ; action inconnue → erreur ; **YAML cassé → `ErreurBloc`, aucune exception** ; `rating` sans `max` → défaut 5.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** `registre.ts` (js-yaml wrappé).
+- [x] **Step 4 : run** — PASS.
+- [x] **Step 5 : commit** — `feat: registre des blocs stylés (parsing et validation)`
 
 ### Tâche 3 : rendu lecture + `styles.css` + chaîne de secours image
 
@@ -87,12 +87,12 @@
 **Interfaces :**
 - Consomme : `parseBloc`. Produit : `creerElementBloc(type, config, ctx: ContexteRendu): HTMLElement` (pur) ; `resoudreImage(proprieteValeur?: string, ctx): string | null` — **chaîne de secours banner → cover → image** appliquée à `card` (décision design, relecture I4 : les bannières de note restent à Pixel Banner, non dupliquées) ; **`ContexteRendu = {app: App, plugin: NotionFlowPlugin, sourcePath: string}`** défini ici (relecture critique n° 2, I4 — étendu explicitement par les tâches qui en ont besoin).
 
-- [ ] **Step 1 : tests (jsdom)** — card → `div.nf-card` (+ `img` si image) ; **config invalide → `div.nf-erreur`** avec message, pas d'exception ; label → `span.nf-label.nf-label--{couleur}` ; `resoudreImage` : priorité banner > cover > image, `null` sinon.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `rendu.ts` + premiers styles ; brancher les 5 `registerMarkdownCodeBlockProcessor`.
-- [ ] **Step 4 : vérification manuelle scriptée** : fence dans un **callout** et dans une **liste indentée** (rendu correct) ; **casse et espaces du langage** (```Button, ``` button) ; ~~tildes~~~ équivalents.
-- [ ] **Step 5 : run + build** — PASS.
-- [ ] **Step 6 : commit** — `feat: rendu lecture des blocs stylés et chaîne de secours image`
+- [x] **Step 1 : tests (jsdom)** — card → `div.nf-card` (+ `img` si image) ; **config invalide → `div.nf-erreur`** avec message, pas d'exception ; label → `span.nf-label.nf-label--{couleur}` ; `resoudreImage` : priorité banner > cover > image, `null` sinon.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** `rendu.ts` + premiers styles ; brancher les 5 `registerMarkdownCodeBlockProcessor`.
+- [x] **Step 4 : vérification manuelle scriptée** : fence dans un **callout** et dans une **liste indentée** (rendu correct) ; **casse et espaces du langage** (```Button, ``` button) ; ~~tildes~~~ équivalents.
+- [x] **Step 5 : run + build** — PASS.
+- [x] **Step 6 : commit** — `feat: rendu lecture des blocs stylés et chaîne de secours image`
 
 ### Tâche 4 : actions du bouton (API officielle + interop documentée)
 
@@ -101,11 +101,11 @@
 **Interfaces :**
 - Produit : `executerAction(action, app, cheminNote): Promise<void>` ; `executerCommandeParId(app, id): boolean` dans `src/interop-obsidian.ts` — **API non officielle** (`executeCommandById` n'existe pas dans les typings officiels) : cast isolé dans ce fichier, commentaire d'avertissement, retour `false` → `Notice` d'échec (jamais silencieux).
 
-- [ ] **Step 1 : tests (mock `obsidian`)** — chaque type appelle la bonne API avec le bon argument ; `command` inexistant (retour `false`) → `Notice` ; action inconnue → `Notice` d'échec.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** interop + actions, brancher au clic du rendu.
-- [ ] **Step 4 : run** — PASS.
-- [ ] **Step 5 : commit** — `feat: actions du bouton avec interop commande non officielle documentée`
+- [x] **Step 1 : tests (mock `obsidian`)** — chaque type appelle la bonne API avec le bon argument ; `command` inexistant (retour `false`) → `Notice` ; action inconnue → `Notice` d'échec.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** interop + actions, brancher au clic du rendu.
+- [x] **Step 4 : run** — PASS.
+- [x] **Step 5 : commit** — `feat: actions du bouton avec interop commande non officielle documentée`
 
 ### Tâche 5 : progression et évaluation (frontmatter, erreurs couvertes)
 
@@ -114,11 +114,11 @@
 **Interfaces :**
 - Produit : `lireProprieteNombre(app, fichier: TFile, propriete): Promise<number | null>` ; `ecrireProprieteNombre(app, fichier: TFile, propriete, valeur): Promise<void>` — **signature en `TFile`** (résolution chemin → `vault.getFileByPath`, `null` → Notice, cf. relecture I7) ; **try/catch global** : frontmatter cassé (`YAMLParseError`) → Notice + mode dégradé du bloc.
 
-- [ ] **Step 1 : tests** — sans frontmatter → lecture `null` ; écriture conserve les clés existantes ; **YAML cassé → Notice + valeur `null`, pas d'exception** ; note renommée/supprimée (fichier `null`) → Notice ; rating borné par `max` ; **CRLF et BOM en tête de note** ne cassent ni lecture ni écriture.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `donnees.ts` ; brancher progress (largeur %) et rating (clic étoile → écriture bornée).
-- [ ] **Step 4 : run** — PASS.
-- [ ] **Step 5 : commit** — `feat: progression et évaluation liées au frontmatter, erreurs couvertes`
+- [x] **Step 1 : tests** — sans frontmatter → lecture `null` ; écriture conserve les clés existantes ; **YAML cassé → Notice + valeur `null`, pas d'exception** ; note renommée/supprimée (fichier `null`) → Notice ; rating borné par `max` ; **CRLF et BOM en tête de note** ne cassent ni lecture ni écriture.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** `donnees.ts` ; brancher progress (largeur %) et rating (clic étoile → écriture bornée).
+- [x] **Step 4 : run** — PASS.
+- [x] **Step 5 : commit** — `feat: progression et évaluation liées au frontmatter, erreurs couvertes`
 
 ### Tâche 6a : spike live preview — rendu natif vs StateField (décision avant code)
 
@@ -126,12 +126,12 @@
 
 **Contexte (relecture I2) :** Obsidian rend **déjà** les blocs à processeur en live preview (decoration replace native, source réaffichée au curseur — analysé sur app.js 1.13.7). Si ce rendu natif suffit, la tâche 6b se réduit à du styling et aux interactions. Pièges si route custom : replace multi-lignes exige **StateField** (pas ViewPlugin) + `block: true` ; état par **chemin de fichier** (jamais `Map<RangeSet>`, clé instable) ; le masquage au curseur n'est pas automatique ; `WidgetType.eq` par défaut = false → redessins permanents.
 
-- [ ] **Step 1 : tests de détection purs** — `detecterFences(doc, langages)` : 5 langages trouvés ; casse/espaces du langage ; `~~~` ; fence **non fermée en fin de doc** ; **deux blocs adjacents** (ordre du RangeSetBuilder) ; fences dans callout/liste.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `detecterFences` (pure).
-- [ ] **Step 4 : spike** — sur un coffre de test : le rendu de la tâche 3 s'affiche-t-il en live preview ? les clics (bouton, étoiles) y fonctionnent-ils ? la source se réaffiche-t-elle au curseur ? comportement sur ```label < 20 caractères (bug natif `minPointSize = 20` documenté) ?
-- [ ] **Step 5 : écrire la décision** dans le compte rendu : **route natif** (6b = styling + interactions seulement) ou **route StateField** (schéma Kanban : StateField + `block: true` + eq() correct + état par fichier + test de coexistence « un seul widget par bloc » avec le rendu natif).
-- [ ] **Step 6 : commit** — `docs: spike live preview — décision de route`
+- [x] **Step 1 : tests de détection purs** — `detecterFences(doc, langages)` : 5 langages trouvés ; casse/espaces du langage ; `~~~` ; fence **non fermée en fin de doc** ; **deux blocs adjacents** (ordre du RangeSetBuilder) ; fences dans callout/liste.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** `detecterFences` (pure).
+- [x] **Step 4 : spike** — sur un coffre de test : le rendu de la tâche 3 s'affiche-t-il en live preview ? les clics (bouton, étoiles) y fonctionnent-ils ? la source se réaffiche-t-elle au curseur ? comportement sur ```label < 20 caractères (bug natif `minPointSize = 20` documenté) ?
+- [x] **Step 5 : écrire la décision** dans le compte rendu : **route natif** (6b = styling + interactions seulement) ou **route StateField** (schéma Kanban : StateField + `block: true` + eq() correct + état par fichier + test de coexistence « un seul widget par bloc » avec le rendu natif).
+- [x] **Step 6 : commit** — `docs: spike live preview — décision de route`
 
 ### Tâche 6b : live preview — widgets, interactions, bascule source
 
@@ -141,11 +141,11 @@
 - Consomme : décision 6a, `detecterFences`, `creerElementBloc`.
 - Produit : selon route — natif : handler de clic droit « éditer la source » + styles de coexistence ; StateField : extension complète (masquage au curseur : `selection.ranges.some(r => r.from <= fin && r.to >= début)`, **`WidgetType.eq`** comparant la config, `destroy()` sur obsolescence — cas Templater qui réécrit le fichier pendant l'affichage).
 
-- [ ] **Step 1 : tests** — bascule source/widget par clic droit ; **sélection multiple (Alt+sélection) traversant un widget** sans erreur ; rewrit externe du fichier → widget détruit proprement.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** selon la route tranchée en 6a.
-- [ ] **Step 4 : run + build + vérification manuelle scriptée** (caret entre/sort sans saut).
-- [ ] **Step 5 : commit** — `feat: live preview interactif des blocs stylés`
+- [x] **Step 1 : tests** — bascule source/widget par clic droit ; **sélection multiple (Alt+sélection) traversant un widget** sans erreur ; rewrit externe du fichier → widget détruit proprement.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** selon la route tranchée en 6a.
+- [x] **Step 4 : run + build + vérification manuelle scriptée** (caret entre/sort sans saut).
+- [x] **Step 5 : commit** — `feat: live preview interactif des blocs stylés`
 
 ### Tâche 7 : filtrage du menu slash — portage MPL + score flou léger
 
@@ -154,11 +154,11 @@
 **Interfaces :**
 - Produit : `filtrerItems(items: ItemMenu[], saisie: string): {visibles: ItemMenu[], fermer: boolean}` — sous-chaîne **sans accents** sur label + mots-clés ; **score de classement** (décision design I3, inspiré AFFiNE : match au début > au milieu, mot exact > sous-chaîne — réimplémentation originale, pas de copie du code AFFiNE) quand `saisie` non vide ; auto-fermeture : `saisie.length > longueurMaxMotsCles + 2` avec compteur de tolérance (portage **MPL-2.0** de `selection_menu_widget.dart`, dépôt appflowy-editor, l. 326-355 — origine citée dans NOTICE-MPL.md).
 
-- [ ] **Step 1 : tests** — sous-chaîne sans accents (« eti » → étiquette) ; **ordre par score** (préfixe avant milieu) ; auto-fermeture au dépassement ; tolérance d'une frappe ; saisie vide → tout, non-fermé.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `filtre.ts` (en-tête MPL + NOTICE).
-- [ ] **Step 4 : run** — PASS.
-- [ ] **Step 5 : commit** — `feat: filtrage slash (portage MPL + classement par score)`
+- [x] **Step 1 : tests** — sous-chaîne sans accents (« eti » → étiquette) ; **ordre par score** (préfixe avant milieu) ; auto-fermeture au dépassement ; tolérance d'une frappe ; saisie vide → tout, non-fermé.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** `filtre.ts` (en-tête MPL + NOTICE).
+- [x] **Step 4 : run** — PASS.
+- [x] **Step 5 : commit** — `feat: filtrage slash (portage MPL + classement par score)`
 
 ### Tâche 8a : whitelist contextuelle + catalogue (purs)
 
@@ -167,11 +167,11 @@
 **Interfaces :**
 - Produit : `NoeudSyntaxe` (interface abstraite, cf. contraintes) + `adapterArbre(state): (pos) => NoeudSyntaxe` ; `blocAutorisé(noeud: NoeudSyntaxe): boolean` — **récursif via les ancêtres**, refuse code block et tables, **autorise le callout** (décision : conteneur de texte) ; `construireCatalogue(): ItemMenu[]` — natifs (titres 1-3, listes, to-do, citation, callout, toggle, divider, table, code, image, lien) + stylés (button, card, label, progress, rating), groupes `Titres`/`Listes`/`Blocs stylés`/`Médias`/`Divers`.
 
-- [ ] **Step 1 : tests (arbres fabriqués)** — paragraphe ✓ ; descendant de code block ✗ ; descendant de table ✗ ; **descendant de callout ✓** ; catalogue : ≥ 1 mot-clé par item, ids uniques, blocs stylés présents.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** adaptateur (syntaxTree → NoeudSyntaxe), whitelist, catalogue.
-- [ ] **Step 4 : run** — PASS.
-- [ ] **Step 5 : commit** — `feat: whitelist contextuelle récursive et catalogue du menu`
+- [x] **Step 1 : tests (arbres fabriqués)** — paragraphe ✓ ; descendant de code block ✗ ; descendant de table ✗ ; **descendant de callout ✓** ; catalogue : ≥ 1 mot-clé par item, ids uniques, blocs stylés présents.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** adaptateur (syntaxTree → NoeudSyntaxe), whitelist, catalogue.
+- [x] **Step 4 : run** — PASS.
+- [x] **Step 5 : commit** — `feat: whitelist contextuelle récursive et catalogue du menu`
 
 ### Tâche 8b : popover slash (DOM custom, clavier, placeholder)
 
@@ -181,9 +181,9 @@
 - Consomme : `filtrerItems` (7), `blocAutorisé` + adaptateur (8a), `settings`.
 - Produit : extension CM6 — au déclencheur configuré : **popover DOM custom positionnée via `coordsAtPos`** (l'option `Menu` d'Obsidian est écartée : pas de filtrage en direct — relecture I8) ; filtrage à chaque frappe, ↑/↓ **circulaires**, Entrée exécute + **efface la saisie `/xxx`**, Échap ferme ; placeholder si réglé ; **état filtré fusionne insertion et « transformer en »** (type courant coché, sous-libellés de catégorie — étude UI Notion) ; **raccourci markdown affiché à droite de chaque item** ; **région vivante ARIA** (« Menu de commandes… Entrée pour sélectionner, Échap pour fermer ») ; **pied « Fermer le menu — esc »**.
 
-- [ ] **Step 1 : vérification manuelle scriptée** — ouvre dans paragraphe, pas dans code block ; « eti » → étiquette, ordre par score ; Entrée insère et nettoie ; Échap ; clic hors menu ferme.
-- [ ] **Step 2 : run + build** — PASS.
-- [ ] **Step 3 : commit** — `feat: popover du menu slash (filtrage direct, clavier circulaire)`
+- [x] **Step 1 : vérification manuelle scriptée** — ouvre dans paragraphe, pas dans code block ; « eti » → étiquette, ordre par score ; Entrée insère et nettoie ; Échap ; clic hors menu ferme.
+- [x] **Step 2 : run + build** — PASS.
+- [x] **Step 3 : commit** — `feat: popover du menu slash (filtrage direct, clavier circulaire)`
 
 ### Tâche 9 : poignées « + » et « … »
 
@@ -192,12 +192,12 @@
 **Interfaces :**
 - Produit : `blocAtomique(noeud: NoeudSyntaxe): {de, à, ligneDebut, ligneFin} | null` — plage de premier niveau (paragraphe, titre, **liste entière**, callout, fence, tableau) ; extension : survol d'une ligne non vide → poignées ; « + » insère un paragraphe **et ouvre le slash** (Alt+clic : au-dessus) ; « … » → popover `Menu` Obsidian (menu statique : l'option Menu reste valide ici) : dupliquer, supprimer, copier ; **sur un bloc remplacé par un widget, la poignée s'ancre sur la première ligne du bloc** (mécanique précisée, relecture M5).
 
-- [ ] **Step 1 : tests (arbres fabriqués)** — paragraphe ; callout multi-lignes entier ; fence multi-lignes entière ; bord de document ; ligne vide → `null` ; **fence remplacée par widget** → ancrage première ligne.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** bloc-atomique + extension (decorations de gouttière).
-- [ ] **Step 4 : run + build** — PASS.
-- [ ] **Step 5 : vérification manuelle scriptée** : survol normal **et sur bloc rendu** ; + / Alt++ ; … → actions.
-- [ ] **Step 6 : commit** — `feat: poignées de blocs`
+- [x] **Step 1 : tests (arbres fabriqués)** — paragraphe ; callout multi-lignes entier ; fence multi-lignes entière ; bord de document ; ligne vide → `null` ; **fence remplacée par widget** → ancrage première ligne.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** bloc-atomique + extension (decorations de gouttière).
+- [x] **Step 4 : run + build** — PASS.
+- [x] **Step 5 : vérification manuelle scriptée** : survol normal **et sur bloc rendu** ; + / Alt++ ; … → actions.
+- [x] **Step 6 : commit** — `feat: poignées de blocs`
 
 ### Tâche 10 : drag atomique de blocs
 
@@ -207,12 +207,12 @@
 - Consomme : `blocAtomique` (9).
 - Produit : `deplacerBloc(doc: string, plage, cibleLigne: number): string` (pure, jamais de perte) ; `calculerCible(y, hauteurs): number` ; **mécanique de dépôt précisée** : cibles calculées sur les **plages de lignes des blocs** (jamais `posAtCoords` à travers un widget remplacé) ; auto-scroll < 40 px des bords (constantes nommées).
 
-- [ ] **Step 1 : tests** — `deplaceBlocAvecFence` (multi-lignes, voisins intacts) ; `deplaceBlocAvecTableau` ; vers sa place → identique ; au-dessus/en-dessous d'un titre ; **document sans `\n` final** (pas de doublon) ; **bloc rendu par widget** (plage = lignes du fence) → déplacé entier.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** drag + pointer + auto-scroll.
-- [ ] **Step 4 : run + build** — PASS.
-- [ ] **Step 5 : vérification manuelle scriptée** : callout, tableau, ```button rendu.
-- [ ] **Step 6 : commit** — `feat: drag atomique de blocs avec auto-scroll`
+- [x] **Step 1 : tests** — `deplaceBlocAvecFence` (multi-lignes, voisins intacts) ; `deplaceBlocAvecTableau` ; vers sa place → identique ; au-dessus/en-dessous d'un titre ; **document sans `\n` final** (pas de doublon) ; **bloc rendu par widget** (plage = lignes du fence) → déplacé entier.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** drag + pointer + auto-scroll.
+- [x] **Step 4 : run + build** — PASS.
+- [x] **Step 5 : vérification manuelle scriptée** : callout, tableau, ```button rendu.
+- [x] **Step 6 : commit** — `feat: drag atomique de blocs avec auto-scroll`
 
 ### Tâche 11 : toolbar de sélection (idées seules, géométrie réécrite)
 
@@ -221,12 +221,12 @@
 **Interfaces :**
 - Produit : `positionToolbar(rect, hauteurEditor): {top, left}` — au-dessus, **en dessous si la sélection touche le haut**, clamp latéral ; extension : sélection au pointeur → toolbar (gras, italique, surlignage, code, lien) → commandes Obsidian. **Idées seules du cœur AppFlowy (AGPL) : la géométrie est réécrite, aucun code porté** (relecture M3).
 
-- [ ] **Step 1 : tests** — au-dessus ; bord haut → en dessous ; clamp latéral.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `positionToolbar` + extension ; **`mousedown` avec preventDefault** sur les boutons (ne pas perdre la sélection).
-- [ ] **Step 4 : run + build** — PASS.
-- [ ] **Step 5 : vérification manuelle scriptée** — bord haut, bas, gauche ; **le gras s'applique réellement à la sélection** (pas seulement la position).
-- [ ] **Step 6 : commit** — `feat: toolbar flottante de sélection`
+- [x] **Step 1 : tests** — au-dessus ; bord haut → en dessous ; clamp latéral.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** `positionToolbar` + extension ; **`mousedown` avec preventDefault** sur les boutons (ne pas perdre la sélection).
+- [x] **Step 4 : run + build** — PASS.
+- [x] **Step 5 : vérification manuelle scriptée** — bord haut, bas, gauche ; **le gras s'applique réellement à la sélection** (pas seulement la position).
+- [x] **Step 6 : commit** — `feat: toolbar flottante de sélection`
 
 ### Tâche 12 : bloc table des matières (```toc)
 
