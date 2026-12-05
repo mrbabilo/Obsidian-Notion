@@ -12,6 +12,10 @@ import { creerEditeur } from "../../slash/dom/editeur";
  *    poignées : `coordsAtPos` (le bord supérieur de chaque bloc) et `getBoundingClientRect`
  *    (l'étendue du contenu et du `scrollDOM`) ;
  *  - `setPointerCapture` n'existe pas ici : le chemin sans capture est celui qui est éprouvé.
+ *
+ * Limites toujours vraies du harnais : `pointercancel` n'est pas simulé (le matériel seul le
+ * déclenche ; il partage `annuler` avec Échap, qui est le chemin éprouvé), et le rendu visuel
+ * n'existe pas — l'indicateur est éprouvé par sa présence dans le DOM et sa position logique.
  */
 
 const EXTENSION = creerExtensionPoignees({ activees: true });
@@ -48,6 +52,11 @@ function pointer(cible: EventTarget, type: string, x: number, y: number): void {
 	cible.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
 }
 
+/** Rectangle aux bords donnés (jsdom n'a pas de mise en page : la géométrie est fabriquée). */
+function rectDe(top: number, bottom: number): DOMRect {
+	return { top, bottom, height: bottom - top, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+}
+
 /**
  * Remplace la géométrie : le bord supérieur de chaque bloc (`coordsAtPos` à sa première position),
  * l'étendue du contenu et celle du `scrollDOM`. `blocs` donne le haut de chaque bloc par ligne ;
@@ -63,10 +72,8 @@ function fixerGéométrie(
 		const top = hauts.get(pos) ?? options.hautContenu;
 		return { top, bottom: top + 10, left: 0, right: 100 };
 	};
-	const rect = (top: number, bottom: number) =>
-		({ top, bottom, height: bottom - top, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-	vue.contentDOM.getBoundingClientRect = () => rect(options.hautContenu, options.basContenu);
-	vue.scrollDOM.getBoundingClientRect = () => rect(options.hautScroll ?? options.hautContenu, options.basScroll ?? options.basContenu);
+	vue.contentDOM.getBoundingClientRect = () => rectDe(options.hautContenu, options.basContenu);
+	vue.scrollDOM.getBoundingClientRect = () => rectDe(options.hautScroll ?? options.hautContenu, options.basScroll ?? options.basContenu);
 }
 
 /** Capture les écritures de `scrollTop` : l'espion de l'auto-scroll. */
@@ -148,6 +155,23 @@ describe("drag — press-and-hold sur « … »", () => {
 		pointer(document, "pointerup", 40, 250);
 		expect(vue.state.doc.toString()).toBe("A\n\nC\n\nB");
 	});
+
+	it("déposer le dernier bloc sur lui-même au-dessus d'un saut final : ni indicateur ni transaction", () => {
+		// « A\n\nB\n » : le saut final appartient au document, pas au dépôt — la moitié basse de la
+		// propre plage de B est sa place, le plan est `null` et rien ne s'écrit.
+		const vue = creer("A\n\nB\n", { blocs: [{ ligneDebut: 1, haut: 0 }, { ligneDebut: 3, haut: 100 }], hautContenu: 0, basContenu: 200 });
+		vue.dispatch({ selection: { anchor: vue.state.doc.length } });
+		const avant = vue.state.selection;
+		survoler(vue, vue.state.doc.line(3).from);
+		const espion = vi.spyOn(vue, "dispatch");
+		pointer(boutonActions(vue), "pointerdown", 10, 105);
+		pointer(document, "pointermove", 40, 150); // moitié basse de B : après B, sa place
+		expect(indicateur(vue)).toBeNull(); // aucun déplacement à montrer : pas d'indicateur
+		pointer(document, "pointerup", 40, 150);
+		expect(vue.state.doc.toString()).toBe("A\n\nB\n"); // le saut final n'a pas bougé
+		expect(vue.state.selection.eq(avant)).toBe(true);
+		expect(espion.mock.calls.every((appel) => !("changes" in (appel[0] ?? {})))).toBe(true);
+	});
 });
 
 describe("drag — clic simple sans mouvement", () => {
@@ -220,6 +244,37 @@ describe("drag — auto-scroll aux bords du scrollDOM", () => {
 		expect(défilement.valeur).toBe(première);
 		expect(vue.state.doc.toString()).toBe("A\n\nB\n\nC");
 	});
+
+	it("après un défilement, la cible est recadrée du scrollTop : le dépôt visé reste juste", () => {
+		const vue = creer("A\n\nB\n\nC", { blocs: [{ ligneDebut: 1, haut: 0 }, { ligneDebut: 3, haut: 100 }, { ligneDebut: 5, haut: 200 }], hautContenu: 0, basContenu: 300, hautScroll: 0, basScroll: 200 });
+		const défilement = espionnerDéfilement(vue);
+		// Les images sont pilotées à la main (comme ci-dessus) : le défilement est simulé, la
+		// boucle ne tourne pas toute seule.
+		const images: (() => void)[] = [];
+		const fenêtre = vue.dom.ownerDocument.defaultView;
+		if (!fenêtre) throw new Error("pas de fenêtre");
+		fenêtre.requestAnimationFrame = (rappel: FrameRequestCallback): number => {
+			images.push(() => rappel(0));
+			return images.length;
+		};
+		fenêtre.cancelAnimationFrame = (id: number): void => {
+			images.splice(id - 1, 1);
+		};
+		// Après un défilement de 100 px, le rect du contenu remonte d'autant (comme dans un vrai
+		// navigateur, où le contenu glisse sous le viewport immobile).
+		vue.contentDOM.getBoundingClientRect = () => rectDe(0 - défilement.valeur, 300 - défilement.valeur);
+		survoler(vue, vue.state.doc.line(3).from);
+		pointer(boutonActions(vue), "pointerdown", 10, 105);
+		pointer(document, "pointermove", 40, 110); // démarrage : les mesures sont prises ici (scrollTop 0)
+		vue.scrollDOM.scrollTop = 100; // ce que la boucle d'auto-scroll a écrit DEPUIS la mesure
+		pointer(document, "pointermove", 40, 150);
+		// y=150 brut tomberait dans la moitié basse de B (plan null : aucun indicateur) ; recadré
+		// du défilement, le pointeur est à 250 dans les mesures : moitié basse de C (cible 7, fin
+		// du document).
+		expect(positionIndicateur(vue)).toBe(7);
+		pointer(document, "pointerup", 40, 150);
+		expect(vue.state.doc.toString()).toBe("A\n\nC\n\nB"); // le dépôt utilise la cible recadrée
+	});
 });
 
 describe("drag — destruction sans fuite", () => {
@@ -233,5 +288,20 @@ describe("drag — destruction sans fuite", () => {
 			pointer(document, "pointerup", 40, 150);
 		}).not.toThrow();
 		expect(vue.state.doc.toString()).toBe("A\n\nB");
+	});
+
+	it("détruire PENDANT un drag actif lève tout sans erreur : écouteurs retirés, rien n'écrit", () => {
+		const vue = creer("A\n\nB\n\nC", { blocs: [{ ligneDebut: 1, haut: 0 }, { ligneDebut: 3, haut: 100 }, { ligneDebut: 5, haut: 200 }], hautContenu: 0, basContenu: 300 });
+		survoler(vue, vue.state.doc.line(3).from);
+		pointer(boutonActions(vue), "pointerdown", 10, 105);
+		pointer(document, "pointermove", 40, 250); // drag actif : bloc suivi et indicateur montrés
+		expect(indicateur(vue)).not.toBeNull();
+		vue.destroy();
+		expect(vue.contentDOM.classList.contains("nf-drag--enCours")).toBe(false);
+		expect(() => {
+			pointer(document, "pointermove", 40, 250);
+			pointer(document, "pointerup", 40, 250);
+		}).not.toThrow();
+		expect(vue.state.doc.toString()).toBe("A\n\nB\n\nC");
 	});
 });

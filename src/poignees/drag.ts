@@ -11,6 +11,9 @@
  *    dessus, comme `planSuppression` ; à la destination, elle n'est restituée que si une jonction
  *    en manque : là où la séparation existe déjà (bloc posé au-dessus d'une ligne vide, bord de
  *    document déjà séparé), on n'empile pas les blancs ;
+ *  - **le saut final du document survit à tout déplacement** : sa dernière ligne (vide) est mise
+ *    de côté et rendue à la fin, jamais prise pour la ligne vide associée — déposer le dernier
+ *    bloc sur lui-même redonne le texte exact et le plan est `null` (no-op complet) ;
  *  - le document sans saut de ligne final n'en gagne pas : le bloc déposé en fin de document
  *    devient la dernière ligne, sans ligne vide superflue ;
  *  - les voisins ne bougent pas : seul le bloc et sa ligne vide associée quittent leur place.
@@ -72,18 +75,29 @@ export function planDeplacement(doc: DocumentLignes, bloc: BlocAtomique, cibleLi
 	const lignes: string[] = [];
 	for (let n = 1; n <= total; n++) lignes.push(doc.line(n).text);
 
-	// La ligne vide associée : celle du dessous de préférence, sinon celle du dessus.
-	const indexVide = fin < total && estVide(lignes[fin]!) ? fin : debut > 1 && estVide(lignes[debut - 2]!) ? debut - 2 : null;
+	// Le saut final du document (sa dernière ligne, vide) ne participe pas au déplacement : mis
+	// de côté, il est rendu à la fin du résultat, quel que soit le déplacement. Sinon il risque
+	// d'être pris pour la ligne vide associée du dernier bloc — et déposer ce bloc sur lui-même
+	// « déplacerait » le texte en rognant le saut. Rendu tel quel, un dépôt sans effet redonne
+	// exactement le texte d'origine et le plan devient `null` (ni indicateur ni transaction).
+	const sautFinal = fin < total && estVide(lignes[total - 1]!);
+	const corps = sautFinal ? total - 1 : total;
 
-	// Retrait du bloc et de sa ligne vide associée.
+	// La ligne vide associée : celle du dessous de préférence, sinon celle du dessus — dans le
+	// corps du document, jamais le saut final (mis de côté à part).
+	const indexVide = fin < corps && estVide(lignes[fin]!) ? fin : debut > 1 && estVide(lignes[debut - 2]!) ? debut - 2 : null;
+
+	// Retrait du bloc et de sa ligne vide associée. Le reste est le corps du document : le saut
+	// final, mis de côté, n'en fait pas partie (il est rendu à part, à la fin du résultat).
 	const retirés = new Set<number>();
 	for (let n = debut - 1; n <= fin - 1; n++) retirés.add(n);
 	if (indexVide !== null) retirés.add(indexVide);
 	const reste: string[] = [];
-	for (let i = 0; i < lignes.length; i++) if (!retirés.has(i)) reste.push(lignes[i]!);
+	for (let i = 0; i < corps; i++) if (!retirés.has(i)) reste.push(lignes[i]!);
 
-	// Indice d'insertion dans `reste` : chaque ligne retirée avant lui décale d'un.
-	let indice = cibleLigne <= total ? cibleLigne - 1 : total;
+	// Indice d'insertion dans `reste` : chaque ligne retirée avant lui décale d'un. Une cible
+	// au-delà du corps (la ligne du saut final, fin du document) insère à la fin du corps.
+	let indice = cibleLigne <= corps ? cibleLigne - 1 : corps;
 	let décalage = 0;
 	for (const r of retirés) if (r < indice) décalage++;
 	indice -= décalage;
@@ -102,6 +116,7 @@ export function planDeplacement(doc: DocumentLignes, bloc: BlocAtomique, cibleLi
 	sortie.push(...lignesBloc);
 	if (restituer && besoinDessous) sortie.push("");
 	sortie.push(...reste.slice(indice));
+	if (sautFinal) sortie.push(lignes[total - 1]!); // le saut final, rendu à sa place (la fin)
 
 	const texte = sortie.join("\n");
 	if (texte === doc.sliceString(0)) return null;

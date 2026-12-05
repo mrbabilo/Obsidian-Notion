@@ -157,6 +157,42 @@ describe("deplacerBloc — bords du document", () => {
 	});
 });
 
+describe("deplacerBloc — le saut final du document survit à tout déplacement", () => {
+	it("déposer le dernier bloc dans la moitié basse de sa propre plage est un no-op (saut final intact)", () => {
+		// « A\n\nB\n » : la ligne vide terminale est le saut final du document, pas un blanc
+		// disponible — le retirer pour l'accompagner puis ne pas le restituer rognait le texte.
+		const document = doc("A\n\nB\n");
+		expect(deplacerBloc(document, bloc(document, 3), 4)).toBe("A\n\nB\n");
+		expect(planDeplacement(document, bloc(document, 3), 4)).toBeNull();
+	});
+
+	it("déposer le dernier bloc après tout (fin du document) est aussi un no-op", () => {
+		const document = doc("A\n\nB\n");
+		expect(planDeplacement(document, bloc(document, 3), 5)).toBeNull();
+	});
+
+	it("déplacer vraiment le dernier bloc vers le haut garde le saut final", () => {
+		const document = doc("A\n\nB\n\nC\n");
+		expect(deplacerBloc(document, bloc(document, 5), 1)).toBe("C\n\nA\n\nB\n");
+	});
+
+	it("déplacer un bloc du milieu en fin de document garde le saut final", () => {
+		const document = doc("A\n\nB\n\nC\n");
+		expect(deplacerBloc(document, bloc(document, 3), 7)).toBe("A\n\nC\n\nB\n");
+	});
+
+	it("déplacer le premier bloc en fin de document (après le saut) garde le saut final", () => {
+		const document = doc("A\n\nB\n");
+		expect(deplacerBloc(document, bloc(document, 1), 5)).toBe("B\n\nA\n");
+	});
+
+	it("un document sans saut final garde son comportement : pas de saut inventé, no-op intact", () => {
+		const document = doc("A\n\nB");
+		expect(planDeplacement(document, bloc(document, 3), 4)).toBeNull();
+		expect(deplacerBloc(document, bloc(document, 3), 4)).toBe("A\n\nB");
+	});
+});
+
 describe("deplacerBloc — table des déplacements courants", () => {
 	const CAS: readonly { nom: string; texte: string; debut: number; fin: number; cible: number; attendu: string }[] = [
 		{ nom: "paragraphe du milieu vers le haut", texte: "A\n\nB\n\nC", debut: 3, fin: 3, cible: 1, attendu: "B\n\nA\n\nC" },
