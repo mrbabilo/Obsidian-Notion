@@ -213,3 +213,56 @@ describe("styles.css — menu slash (popover DOM custom, tâche 8b)", () => {
 		expect(sansVariables).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|rem)\b/);
 	});
 });
+
+describe("styles.css — drag de blocs (tâche 10)", () => {
+	/** Règles de la section du drag, de sa marque à la fin du fichier. */
+	function reglesDrag(): { selecteurs: string[]; declarations: string }[] {
+		const debut = css.indexOf("Drag de blocs");
+		expect(debut, "la section du drag a disparu").toBeGreaterThan(-1);
+		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const regles: { selecteurs: string[]; declarations: string }[] = [];
+		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			regles.push({
+				selecteurs: (correspondance[1] ?? "").split(",").map((s) => s.trim()),
+				declarations: (correspondance[2] ?? "").trim(),
+			});
+		}
+		return regles;
+	}
+
+	const regles = reglesDrag();
+	const declarationDe = (classe: string): string =>
+		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
+
+	it("style le curseur, le bloc suivi, l'indicateur de dépôt et son trait", () => {
+		for (const classe of [".nf-drag--enCours", ".nf-drag__suivi", ".nf-drag__ligne", ".nf-drag__ligne::after"]) {
+			expect(declarationDe(classe), classe).not.toBe("");
+		}
+	});
+
+	it("le curseur devient grabbing pendant le drag", () => {
+		expect(declarationDe(".nf-drag--enCours")).toMatch(/cursor:\s*grabbing/);
+	});
+
+	it("le bloc suivi est semi-transparent (opacité strictement inférieure à 1)", () => {
+		const opacité = declarationDe(".nf-drag__suivi").match(/opacity:\s*([\d.]+)/)?.[1];
+		expect(opacité).toBeDefined();
+		expect(Number(opacité)).toBeLessThan(1);
+	});
+
+	it("l'indicateur est un bloc de hauteur nulle dont le trait vient des variables d'Obsidian", () => {
+		expect(declarationDe(".nf-drag__ligne")).toMatch(/height:\s*0/);
+		const trait = declarationDe(".nf-drag__ligne::after");
+		expect(trait).toMatch(/background-color:\s*var\(--/);
+		expect(trait).toMatch(/height:\s*var\(--/);
+	});
+
+	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
+		for (const { declarations } of regles) {
+			expect(declarations).not.toContain("!important");
+			expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+			const sansVariables = declarations.replace(/var\([^)]*\)/g, "");
+			expect(sansVariables, declarations).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|em|rem)\b/);
+		}
+	});
+});

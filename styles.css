@@ -397,3 +397,38 @@
 .nf-poignees__actions {
 	left: calc(-1 * var(--size-4-4));
 }
+
+/* ── Drag de blocs (tâche 10) ─────────────────────────────────────
+ * Pendant le drag : le bloc suivi est semi-transparent (une classe de ligne, jamais un
+ * remplacement de texte), un indicateur montre la ligne de dépôt entre deux blocs (widget de
+ * bloc de hauteur nulle, dont le trait est un pseudo-élément), et le curseur devient « grabbing ».
+ * Aucune longueur ni couleur en dur : uniquement les variables d'Obsidian.
+ */
+
+.nf-drag--enCours {
+	cursor: grabbing;
+}
+
+.nf-drag__suivi {
+	/* Semi-transparence du bloc suivi ; une opacité est un nombre, pas une longueur ni une couleur. */
+	opacity: 0.4;
+}
+
+.nf-drag__ligne {
+	position: relative;
+	display: block;
+	height: 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.nf-drag__ligne::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: var(--border-width);
+	border-radius: var(--radius-s);
+	background-color: var(--interactive-accent);
+}
