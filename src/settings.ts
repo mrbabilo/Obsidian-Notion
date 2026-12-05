@@ -57,6 +57,9 @@ const INTERRUPTEURS_MENU: readonly CleBooleenne[] = ["placeholderMenu"];
 /** Interrupteurs qui concernent l'extension des poignées : leur changement la reconfigure. */
 const INTERRUPTEURS_POIGNEES: readonly CleBooleenne[] = ["poigneesActivees"];
 
+/** Interrupteurs qui concernent l'extension de la toolbar : leur changement la reconfigure. */
+const INTERRUPTEURS_TOOLBAR: readonly CleBooleenne[] = ["toolbarSelection"];
+
 /** Onglet de réglages minimal ; les tâches suivantes y ajoutent leurs options. */
 export class NotionFlowSettingTab extends PluginSettingTab {
 	private readonly plugin: NotionFlowPlugin;
@@ -94,6 +97,7 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 						if (INTERRUPTEURS_MENU.includes(cle)) this.plugin.reconfigurerMenuSlash();
 						if (INTERRUPTEURS_POIGNEES.includes(cle)) this.plugin.reconfigurerPoignees();
+						if (INTERRUPTEURS_TOOLBAR.includes(cle)) this.plugin.reconfigurerToolbar();
 					}),
 				);
 		}

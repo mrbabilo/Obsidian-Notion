@@ -377,6 +377,19 @@ export function viderNotices(): void {
 	notices.length = 0;
 }
 
+/**
+ * Réplique de `setIcon` : au lieu de dessiner le vrai chemin SVG, pose un `<svg class="svg-icon">`
+ * portant l'identifiant de l'icône (`data-icon`) — le test relit ce que le code a demandé. Comme le
+ * vrai, le contenu précédent est remplacé et le SVG est créé dans le **document de l'élément reçu**
+ * (fenêtre popout comprise). Signature fidèle : `setIcon(parent, iconId)`.
+ */
+export function setIcon(parent: HTMLElement, iconId: string): void {
+	const svg = parent.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.classList.add("svg-icon");
+	svg.setAttribute("data-icon", iconId);
+	parent.replaceChildren(svg);
+}
+
 export class Plugin extends Component {
 	app: App;
 	manifest: PluginManifest;

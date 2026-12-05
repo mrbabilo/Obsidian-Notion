@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from "../src/settings";
 import { t } from "../src/i18n";
 import { FACET_REGLAGES, type ReglagesMenuSlash } from "../src/slash/extension";
 import { FACET_POIGNEES, type ReglagesPoignees } from "../src/poignees/extension";
+import { FACET_TOOLBAR, type ReglagesToolbar } from "../src/toolbar/extension";
 import { controlesReglages, creerApp, enregistrementsDe, messagesNotices, viderNotices } from "./mocks/obsidian";
 
 // Même comportement que le vrai `rendreBloc`, mais observable : un gestionnaire neutralisé ne doit pas l'appeler.
@@ -123,6 +124,19 @@ describe("NotionFlowPlugin", () => {
 		expect(facetDe()).toEqual({ activees: false });
 		plugin.settings.poigneesActivees = true;
 		plugin.reconfigurerPoignees();
+		expect(facetDe()).toEqual({ activees: true });
+		// Le tableau reste unique : une reconfiguration ne duplique pas l'enregistrement.
+		expect(enregistrementsDe(plugin).extensions).toHaveLength(1);
+	});
+
+	it("le réglage de la toolbar atteint son facet, y compris après reconfiguration", async () => {
+		const { plugin } = creerPluginAvecMenu();
+		await plugin.saveData({ toolbarSelection: false });
+		await plugin.onload();
+		const facetDe = (): ReglagesToolbar => EditorState.create({ extensions: enregistrementsDe(plugin).extensions }).facet(FACET_TOOLBAR);
+		expect(facetDe()).toEqual({ activees: false });
+		plugin.settings.toolbarSelection = true;
+		plugin.reconfigurerToolbar();
 		expect(facetDe()).toEqual({ activees: true });
 		// Le tableau reste unique : une reconfiguration ne duplique pas l'enregistrement.
 		expect(enregistrementsDe(plugin).extensions).toHaveLength(1);

@@ -4,6 +4,7 @@ import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
 import { creerExtensionPoignees } from "./poignees/extension";
+import { creerExtensionToolbar } from "./toolbar/extension";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import type { Extension } from "@codemirror/state";
 
@@ -49,9 +50,14 @@ export default class NotionFlowPlugin extends Plugin {
 		this.reconfigurerEditeur();
 	}
 
+	/** Un réglage de la toolbar change : le tableau est recréé comme pour les autres. */
+	reconfigurerToolbar(): void {
+		this.reconfigurerEditeur();
+	}
+
 	/** Les extensions d'éditeur pour les réglages courants. */
 	private extensionsCourantes(): Extension[] {
-		return [this.extensionMenu(), this.extensionPoignees()];
+		return [this.extensionMenu(), this.extensionPoignees(), this.extensionToolbar()];
 	}
 
 	/** L'extension du menu pour les réglages courants (déclencheur, indication sur la ligne vide). */
@@ -65,6 +71,11 @@ export default class NotionFlowPlugin extends Plugin {
 	/** L'extension des poignées pour les réglages courants. */
 	private extensionPoignees(): Extension {
 		return creerExtensionPoignees({ activees: this.settings.poigneesActivees });
+	}
+
+	/** L'extension de la toolbar de sélection pour les réglages courants. */
+	private extensionToolbar(): Extension {
+		return creerExtensionToolbar({ activees: this.settings.toolbarSelection });
 	}
 
 	private enregistrerExtensions(): void {

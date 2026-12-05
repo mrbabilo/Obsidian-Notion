@@ -266,3 +266,49 @@ describe("styles.css — drag de blocs (tâche 10)", () => {
 		}
 	});
 });
+
+describe("styles.css — toolbar de sélection (tâche 11)", () => {
+	/** Règles de la section de la toolbar, de sa marque à la fin du fichier. */
+	function reglesToolbar(): { selecteurs: string[]; declarations: string }[] {
+		const debut = css.indexOf("Toolbar de sélection");
+		expect(debut, "la section de la toolbar a disparu").toBeGreaterThan(-1);
+		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const regles: { selecteurs: string[]; declarations: string }[] = [];
+		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			regles.push({
+				selecteurs: (correspondance[1] ?? "").split(",").map((s) => s.trim()),
+				declarations: (correspondance[2] ?? "").trim(),
+			});
+		}
+		return regles;
+	}
+
+	const regles = reglesToolbar();
+	const declarationDe = (classe: string): string =>
+		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
+
+	it("style la barre, ses boutons et leurs états, et taille l'icône du thème", () => {
+		for (const classe of [".nf-toolbar", ".nf-toolbar__bouton", ".nf-toolbar__bouton .svg-icon"]) {
+			expect(declarationDe(classe), classe).not.toBe("");
+		}
+		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar__bouton:hover"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar__bouton:focus-visible"))).toBe(true);
+	});
+
+	it("flotte au-dessus du texte : position fixe au niveau des popovers (l'extension écrit left/top en style en ligne)", () => {
+		const declarations = declarationDe(".nf-toolbar");
+		expect(declarations).toMatch(/position:\s*fixed/);
+		expect(declarations).toMatch(/z-index:\s*var\(--layer-/);
+		expect(declarations).toMatch(/background-color:\s*var\(--background-primary\)/);
+		expect(declarations).toMatch(/box-shadow:\s*var\(--shadow-/);
+	});
+
+	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
+		for (const { declarations } of regles) {
+			expect(declarations).not.toContain("!important");
+			expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+			const sansVariables = declarations.replace(/var\([^)]*\)/g, "");
+			expect(sansVariables, declarations).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|em|rem)\b/);
+		}
+	});
+});
