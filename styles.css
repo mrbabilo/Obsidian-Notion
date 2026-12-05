@@ -390,7 +390,8 @@
 }
 
 .nf-poignees__plus {
-	left: calc(-1 * var(--size-4-8));
+	/* 36 px : le « + » (20 px) s'arrête exactement où commence le « … » (-16 px), sans chevauchement. */
+	left: calc(-1 * var(--size-4-8) - var(--size-4-1));
 }
 
 .nf-poignees__actions {

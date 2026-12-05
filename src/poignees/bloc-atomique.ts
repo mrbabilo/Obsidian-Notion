@@ -111,14 +111,18 @@ interface NatureLigne {
 	readonly html: boolean;
 }
 
-/** Noms des nœuds de la chaîne qui décrivent la **ligne entière** (conteneurs et feuilles de ligne, jamais un jeton). */
+/**
+ * Noms des nœuds de la chaîne qui décrivent la **ligne entière** (conteneurs et feuilles de ligne,
+ * jamais un jeton). Un jeton de style en ligne (`inline-code`, `$math$`…) peut couvrir toute la
+ * largeur : l'adaptateur le marque `jeton`, il ne dit rien de la nature de la ligne.
+ */
 function nomsDeLigne(chaine: NoeudSyntaxe, ligne: LigneLisible): ReadonlySet<string> {
 	// Un jeton de code indenté commence après l'indentation : la ligne se lit à partir de son contenu.
 	const contenu = ligne.from + (ligne.text.length - ligne.text.trimStart().length);
 	const noms = new Set<string>();
 	const pile: NoeudSyntaxe[] = [chaine];
 	for (let noeud = pile.pop(); noeud !== undefined; noeud = pile.pop()) {
-		if (noeud.nom !== "document" && noeud.de <= contenu && noeud.à >= ligne.to) noms.add(noeud.nom);
+		if (noeud.nom !== "document" && noeud.jeton !== true && noeud.de <= contenu && noeud.à >= ligne.to) noms.add(noeud.nom);
 		for (const enfant of noeud.enfants) pile.push(enfant);
 	}
 	return noms;

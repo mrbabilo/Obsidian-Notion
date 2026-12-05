@@ -5,7 +5,7 @@ import { t } from "../../../src/i18n";
 import { creerExtensionPoignees } from "../../../src/poignees/extension";
 import { CHAMP_MENU } from "../../../src/slash/extension";
 import { CLASSES, ligne } from "../../arbre/arbre-obsidian";
-import { menus, viderMenus } from "../../mocks/obsidian";
+import { menus, messagesNotices, viderMenus, viderNotices } from "../../mocks/obsidian";
 import { creerEditeur } from "../../slash/dom/editeur";
 
 /*
@@ -58,6 +58,7 @@ function dernierMenu() {
 
 afterEach(() => {
 	viderMenus();
+	viderNotices();
 	vi.restoreAllMocks();
 });
 
@@ -143,6 +144,42 @@ describe("poignées — sélection et pression", () => {
 		expect(poignees(vue)).not.toBeNull();
 		vue.contentDOM.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 		expect(poignees(vue)).toBeNull();
+	});
+
+	it("un relâchement hors de l'éditeur ne laisse pas le survol bloqué (relecture T9)", () => {
+		const vue = creer("A");
+		survoler(vue, 0);
+		expect(poignees(vue)).not.toBeNull();
+		vue.contentDOM.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+		expect(poignees(vue)).toBeNull();
+		// Le `mouseup` a lieu hors du `contentDOM` (dans la marge) : l'écouteur du document le reçoit.
+		document.body.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+		// Sous jsdom, le clic synthétique laisse à CodeMirror une plage non vide (pas de mise en page) ;
+		// un vrai clic laisse un curseur vide — on replace le curseur pour n'éprouver que `enPression`.
+		vue.dispatch({ selection: { anchor: 0 }, userEvent: "select.pointer" });
+		survoler(vue, 0);
+		expect(poignees(vue)).not.toBeNull();
+	});
+
+	it("le caret et l'ancre survivent au survol et au mousedown des poignées (relecture T9)", () => {
+		const vue = creer("Premier\nDeuxième");
+		vue.dispatch({ selection: { anchor: 3 } });
+		const avant = vue.state.selection;
+		survoler(vue, 0);
+		expect(vue.state.selection.eq(avant)).toBe(true);
+		expect(vue.state.selection.main.anchor).toBe(3);
+		expect(vue.state.selection.main.head).toBe(3);
+		for (const classe of [".nf-poignees__plus", ".nf-poignees__actions"]) {
+			const evenement = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+			bouton(vue, classe).dispatchEvent(evenement);
+			// `preventDefault` est ce qui empêche le navigateur de déplacer le focus et le caret.
+			expect(evenement.defaultPrevented, classe).toBe(true);
+			expect(vue.state.selection.eq(avant), classe).toBe(true);
+		}
+		// Les actions restent utilisables : le survol suivant retrouve les poignées.
+		survoler(vue, 0);
+		expect(poignees(vue)).not.toBeNull();
+		expect(vue.state.selection.eq(avant)).toBe(true);
 	});
 });
 

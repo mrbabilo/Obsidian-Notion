@@ -148,6 +148,27 @@ describe("blocAtomique — blocs de plusieurs lignes", () => {
 		expect(blocDuTexte(doc, 6)).toEqual({ de: 24, à: 29, ligneDebut: 6, ligneFin: 6 });
 	});
 
+	it("une ligne de code en ligne après une fence est un bloc à part, pas la fin de la fence (relecture T9)", () => {
+		// Un jeton `inline-code` qui occupe toute la largeur ne décrit pas une ligne de fence.
+		verifier(
+			[
+				ligne("```bash", CLASSES.fenceOuverture),
+				ligne("npm i", CLASSES.fenceContenu),
+				ligne("```", CLASSES.fenceFermeture),
+				ligne("`npm run dev`", undefined, [{ de: 0, a: 13, classes: ["inline-code"] }]),
+				ligne("après"),
+			],
+			{ 1: [1, 3], 2: [1, 3], 3: [1, 3], 4: [4, 4], 5: [5, 5] },
+		);
+	});
+
+	it("une ligne de math en ligne après un bloc `$$` est un bloc à part (relecture T9)", () => {
+		verifier(
+			[ligne("$$", CLASSES.math), ligne("y", CLASSES.math), ligne("$$", CLASSES.math), ligne("$y$", undefined, [{ de: 0, a: 3, classes: ["math"] }]), ligne("après")],
+			{ 1: [1, 3], 2: [1, 3], 3: [1, 3], 4: [4, 4], 5: [5, 5] },
+		);
+	});
+
 	it("un bloc de code indenté (jeton `hmd-indented-code`, sans classe de ligne) est un bloc entier", () => {
 		const indenté = (texte: string): LigneSpec => ligne(`    ${texte}`, undefined, [{ de: 4, a: 4 + texte.length, classes: ["hmd-indented-code"] }]);
 		verifier([ligne("avant"), ligne(""), indenté("let a"), indenté("let b"), ligne("après")], { 3: [3, 4], 4: [3, 4], 5: [5, 5] });

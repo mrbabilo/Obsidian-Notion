@@ -39,6 +39,12 @@ export interface NoeudSyntaxe {
 	de: number;
 	à: number;
 	enfants: NoeudSyntaxe[];
+	/**
+	 * Jeton de style **en ligne** (`inline-code`, `$math$`, formatage de titre…) : il peut couvrir
+	 * toute la ligne sans pour autant décrire la ligne. Les nœuds de ligne (fence, bloc `$$`…) et les
+	 * jetons de bloc (`hmd-indented-code`, frontmatter) ne le portent pas.
+	 */
+	jeton?: true;
 }
 
 /** Liste fermée des noms que l'adaptateur produit. */
@@ -119,18 +125,20 @@ function normaliserLigne(classes: ReadonlySet<string>): NomAbstrait[] {
 	return resultat;
 }
 
-/** Nœud de jeton (classes de style) → un seul nom. */
-function normaliserJeton(classes: ReadonlySet<string>): NomAbstrait {
-	if (classes.has("hmd-frontmatter")) return "frontmatter";
-	if (classes.has("hmd-indented-code") || classes.has("hmd-codeblock") || classes.has("inline-code")) return "code";
+/** Nœud de jeton (classes de style) → nom abstrait, et s'il s'agit d'un jeton **en ligne**. */
+function normaliserJetonDetail(classes: ReadonlySet<string>): { nom: NomAbstrait; jeton: boolean } {
+	// Jetons de bloc : ils décrivent leur ligne (frontmatter, code indenté), pas un style en ligne.
+	if (classes.has("hmd-frontmatter")) return { nom: "frontmatter", jeton: false };
+	if (classes.has("hmd-indented-code") || classes.has("hmd-codeblock")) return { nom: "code", jeton: false };
+	if (classes.has("inline-code")) return { nom: "code", jeton: true };
 	for (const classe of classes) {
-		if (/^(?:formatting-)?math(?:-|$)/.test(classe)) return "math";
+		if (/^(?:formatting-)?math(?:-|$)/.test(classe)) return { nom: "math", jeton: true };
 	}
-	if (classes.has("hmd-callout")) return "callout";
+	if (classes.has("hmd-callout")) return { nom: "callout", jeton: true };
 	for (const classe of classes) {
-		if (classe === "header" || /^(?:formatting-)?header-\d/.test(classe) || classe === "formatting-header") return "titre";
+		if (classe === "header" || /^(?:formatting-)?header-\d/.test(classe) || classe === "formatting-header") return { nom: "titre", jeton: true };
 	}
-	return "inline";
+	return { nom: "inline", jeton: true };
 }
 
 /**
@@ -153,21 +161,27 @@ const FAMILLES_LIGNE: readonly string[] = [
 ];
 
 /**
- * Nom de nœud d'Obsidian → noms abstraits, du plus extérieur au plus intérieur.
- * Un nœud de ligne peut en produire plusieurs (une ligne de code dans une citation : citation, code).
+ * Nom de nœud d'Obsidian → noms abstraits (et marque des jetons en ligne), du plus extérieur au plus
+ * intérieur. Un nœud de ligne peut en produire plusieurs (une ligne de code dans une citation :
+ * citation, code).
  */
-export function normaliserNoeud(nom: string): NomAbstrait[] {
-	if (nom === "Document") return ["document"];
+function normaliserNoeudDetail(nom: string): { nom: NomAbstrait; jeton: boolean }[] {
+	if (nom === "Document") return [{ nom: "document", jeton: false }];
 	const classes = new Set(classesDuNom(nom));
-	if (classes.size === 0) return ["inline"];
+	if (classes.size === 0) return [{ nom: "inline", jeton: true }];
 	let ligne = false;
 	for (const classe of classes) {
 		if (!classe.startsWith("HyperMD-")) continue;
 		// Une seule classe de ligne hors familles connues suffit : refus du nœud entier.
-		if (!FAMILLES_LIGNE.some((famille) => classe.startsWith(famille))) return ["inconnu"];
+		if (!FAMILLES_LIGNE.some((famille) => classe.startsWith(famille))) return [{ nom: "inconnu", jeton: false }];
 		ligne = true;
 	}
-	return ligne ? normaliserLigne(classes) : [normaliserJeton(classes)];
+	return ligne ? normaliserLigne(classes).map((n) => ({ nom: n, jeton: false })) : [normaliserJetonDetail(classes)];
+}
+
+/** Nom de nœud d'Obsidian → noms abstraits, du plus extérieur au plus intérieur. */
+export function normaliserNoeud(nom: string): NomAbstrait[] {
+	return normaliserNoeudDetail(nom).map((detail) => detail.nom);
 }
 
 /** Remontée maximale (en lignes) pour retrouver l'en-tête d'un callout. */
@@ -192,8 +206,9 @@ export function debutCalloutAuDessus(doc: { line(n: number): { text: string } },
 	return ENTETE_CALLOUT.test(doc.line(n).text);
 }
 
-function noeud(nom: string, de: number, a: number): NoeudSyntaxe {
-	return { nom, de, à: a, enfants: [] };
+/** Nœud abstrait ; `jeton` marque un jeton de style en ligne (voir `NoeudSyntaxe.jeton`). */
+function noeud(nom: string, de: number, a: number, jeton = false): NoeudSyntaxe {
+	return jeton ? { nom, de, à: a, enfants: [], jeton: true } : { nom, de, à: a, enfants: [] };
 }
 
 /** Chaîne `racine → … → dernier` : chaque nœud a au plus un enfant. */
@@ -251,7 +266,7 @@ function chaineALaPosition(etat: EditorState, pos: number, bruts: readonly Noeud
 		const retenu = parentRetenu && (couvreLaLigne || touchePos);
 		retenus[n.profondeur] = retenu;
 		if (!retenu) continue;
-		for (const nom of normaliserNoeud(n.name)) noeuds.push(noeud(nom, n.from, n.to));
+		for (const nom of normaliserNoeudDetail(n.name)) noeuds.push(noeud(nom.nom, n.from, n.to, nom.jeton));
 	}
 
 	// Une ligne ordinaire n'a aucun nœud de bloc : c'est un paragraphe (inséré avant les jetons).

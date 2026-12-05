@@ -88,6 +88,7 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"poignees.dupliquer": "Dupliquer",
 	"poignees.copier": "Copier",
 	"poignees.supprimer": "Supprimer",
+	"poignees.copieEchouee": "Impossible de copier le bloc dans le presse-papiers.",
 	"bloc.conflitLangage": "Le langage « {langage} » est déjà pris par un autre plugin : les blocs ```{langage} ne seront pas rendus par Notion Flow (ni en lecture, ni en édition). Désactivez l'autre plugin puis rechargez Obsidian.",
 	"bloc.enregistrementImpossible": "Enregistrement impossible du langage « {langage} » : les blocs ```{langage} ne seront pas rendus par Notion Flow. Détail : {detail}",
 	"bloc.erreur.typeInconnu": "Type de bloc inconnu : « {type} ».",

@@ -272,6 +272,14 @@ describe("adapterArbreEnSerie — lecture en série du même état", () => {
 			ligne(" HyperMD-à-venir ", ["HyperMD-nouveau-venu"]),
 		],
 		"---\ntitre: x\n---\n\n# Titre\n\n> [!note]- replié\n> corps\n> suite\n\n- a\n  - b\n    suite\n\n```js\nx\n\ny\n```\n| a |\n| - |\n",
+		// Plus de 256 lignes : la lecture en série change de fenêtre (les index > 0 sont comparés).
+		[
+			...Array.from({ length: 300 }, (_, i) => ligne(`ligne ${i}`)),
+			ligne("```js", CLASSES.fenceOuverture),
+			ligne("code dans la fence", CLASSES.fenceContenu),
+			ligne("```", CLASSES.fenceFermeture),
+			ligne("- une liste après la fence", CLASSES.puce),
+		],
 		"",
 	];
 

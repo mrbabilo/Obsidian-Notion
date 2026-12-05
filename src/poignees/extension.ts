@@ -29,7 +29,7 @@
  */
 import { Facet, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type PluginValue, type ViewUpdate } from "@codemirror/view";
-import { Menu } from "obsidian";
+import { Menu, Notice } from "obsidian";
 import { adapterArbreEnSerie, type NoeudSyntaxe } from "../arbre/adaptateur";
 import { t } from "../i18n";
 import { FACET_REGLAGES } from "../slash/extension";
@@ -165,8 +165,11 @@ class PoigneesBloc extends WidgetType {
 	private copier(vue: EditorView): void {
 		const texte = vue.state.doc.sliceString(this.bloc.de, this.bloc.à);
 		const presse = vue.dom.ownerDocument.defaultView?.navigator.clipboard;
-		const ecriture = presse?.writeText(texte);
-		if (ecriture) void ecriture.catch(() => undefined);
+		if (!presse) {
+			new Notice(t("poignees.copieEchouee"));
+			return;
+		}
+		void presse.writeText(texte).catch(() => new Notice(t("poignees.copieEchouee")));
 	}
 
 	private executer(vue: EditorView, plan: PlanAction): void {
@@ -182,6 +185,7 @@ class PoigneesBloc extends WidgetType {
 /** Suit le pointeur : lit le bloc sous la ligne survolée et ouvre ou ferme les poignées. */
 class VueSurvol implements PluginValue {
 	private readonly view: EditorView;
+	private readonly doc: Document;
 	private enPression = false;
 	/** Lecteur d'arbre du dernier état : un survol répété ne relit pas la même fenêtre. */
 	private etat: EditorState | null = null;
@@ -189,6 +193,13 @@ class VueSurvol implements PluginValue {
 
 	constructor(view: EditorView) {
 		this.view = view;
+		this.doc = view.dom.ownerDocument;
+		// Un relâchement hors de l'éditeur (fin de sélection dans la marge, fenêtre popout) ne doit pas
+		// laisser `enPression` vrai : le survol ne reviendrait jamais. Les `eventHandlers` du plugin
+		// n'écoutent que `contentDOM`.
+		this.doc.addEventListener("pointerup", this.relacherAuDocument, true);
+		this.doc.addEventListener("pointercancel", this.relacherAuDocument, true);
+		this.doc.addEventListener("mouseup", this.relacherAuDocument, true);
 	}
 
 	update(_miseAJour: ViewUpdate): void {
@@ -196,8 +207,14 @@ class VueSurvol implements PluginValue {
 	}
 
 	destroy(): void {
-		// Aucun écouteur hors de l'éditeur : CodeMirror retire ceux du plugin avec la vue.
+		this.doc.removeEventListener("pointerup", this.relacherAuDocument, true);
+		this.doc.removeEventListener("pointercancel", this.relacherAuDocument, true);
+		this.doc.removeEventListener("mouseup", this.relacherAuDocument, true);
 	}
+
+	private readonly relacherAuDocument = (): void => {
+		this.relacher();
+	};
 
 	/** Lecteur de l'état courant, refait seulement quand l'état change (frappe, analyse). */
 	private lecteur(): (pos: number) => NoeudSyntaxe {
