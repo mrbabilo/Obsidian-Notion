@@ -585,7 +585,6 @@ body.theme-dark {
 	grid-template-columns: repeat(2, auto);
 	gap: var(--size-2-1);
 	padding: var(--size-2-2);
-	min-width: 12em;
 	border: var(--border-width) solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	background-color: var(--background-primary);

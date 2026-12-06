@@ -34,11 +34,14 @@ import { CLASSES_COULEURS, lireMarqueur, plageMarqueur } from "./marqueur";
 /** Blocs où un marqueur ne colore rien : ni code, ni frontmatter, ni math, ni dérive d'Obsidian. */
 const REFUSÉS: ReadonlySet<string> = new Set(["code", "frontmatter", "math", "inconnu"]);
 
-/** Vrai si un nœud refusé se trouve dans la chaîne du bloc porteur (même lecture que la toolbar). */
+/** Vrai si un nœud refusé se trouve dans la chaîne du bloc porteur. Les **jetons** en ligne
+ * (`inline-code`, `$math$` — l'adaptateur les nomme « code » et « math » avec `jeton: true`) sont
+ * ignorés : ils décrivent une étendue de texte, pas la nature du bloc — un paragraphe qui commence
+ * par du code en ligne reste un paragraphe à colorer (relecture T13, Important 2). */
 function blocAutorisé(racine: NoeudSyntaxe): boolean {
 	const pile: NoeudSyntaxe[] = [racine];
 	for (let n = pile.pop(); n !== undefined; n = pile.pop()) {
-		if (REFUSÉS.has(n.nom)) return false;
+		if (n.jeton !== true && REFUSÉS.has(n.nom)) return false;
 		for (const enfant of n.enfants) pile.push(enfant);
 	}
 	return true;

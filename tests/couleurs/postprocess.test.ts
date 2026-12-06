@@ -42,7 +42,7 @@ describe("appliquerCouleurLecture", () => {
 		expect(el.className).toBe(avant);
 	});
 
-	it("la dernière ligne non vide de la section fait foi (paragraphe multi-lignes)", () => {
+	it("la classe se pose sur l'élément de section RENDU : un paragraphe dur multi-lignes est coloré en entier (divergence v1 avec le live preview, cf. Limites du rapport)", () => {
 		const el = document.createElement("div");
 		appliquerCouleurLecture(el, "Première ligne\nDeuxième ligne %%couleur: purple%%");
 		expect(el.classList.contains("nf-c-purple")).toBe(true);

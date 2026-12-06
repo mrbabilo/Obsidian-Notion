@@ -37,6 +37,16 @@ describe("extension des couleurs — masquage du marqueur", () => {
 		expect(vue.dom.querySelector(".nf-c-green")).not.toBeNull();
 	});
 
+	it("colore un paragraphe qui commence par du code en ligne (un jeton n'est pas un bloc de code)", () => {
+		const vue = creerEditeur("`code` en ligne puis %%couleur: blue%%", {
+			extensions: creerExtensionCouleurs(),
+		});
+		// Le caret du harnais finit sur le marqueur (révélé) : on le sort de la plage pour éprouver le masque.
+		vue.dispatch({ selection: { anchor: 0 } });
+		expect(vue.dom.querySelector(".nf-c-blue")).not.toBeNull();
+		expect(vue.dom.querySelector(".nf-marqueur-masque")).not.toBeNull();
+	});
+
 	it("ne colore que la ligne du marqueur quand chaque ligne est un bloc (paragraphe = un bloc par ligne)", () => {
 		const vue = creerEditeur("Première ligne\ndeuxième ligne %%couleur: yellow%%\ntroisième", {
 			extensions: creerExtensionCouleurs(),

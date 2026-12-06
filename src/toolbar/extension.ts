@@ -248,6 +248,7 @@ class VueToolbar implements PluginValue {
 		panneau.className = "nf-toolbar__palette";
 		panneau.hidden = true;
 		panneau.setAttribute("role", "menu");
+		panneau.setAttribute("aria-label", t("couleurs.titre"));
 		for (const cle of Object.keys(CLASSES_COULEURS) as CléCouleur[]) {
 			const item = doc.createElement("button");
 			item.type = "button";
