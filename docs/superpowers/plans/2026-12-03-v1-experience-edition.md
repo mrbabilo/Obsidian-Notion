@@ -236,9 +236,9 @@
 - Consomme : `parseBloc` (tâche 2), `ctx.plugin` (metadataCache).
 - Produit : type `"toc"` ajouté à `TypeBloc` — config `{profondeur?: number (défaut 3), numerotee?: boolean (défaut false)}` ; `construireToc(cache: CacheTitres, options): {niveau: number, texte: string, cible: string}[]` **pure** (cache = liste `{niveau, texte}` fournie par les tests, metadataCache en production) ; le rendu produit des liens `[[#Titre]]` cliquables.
 
-- [ ] **Step 1 : tests** — parsing : ```toc vide → défauts, `profondeur: 2` respecté ; `construireToc` : hiérarchie h1/h2/h3 convertie en niveaux indentés, headings exclus selon profondeur, numérotation `1.`/`1.1.` si demandée ; cibles avec caractères spéciaux échappés ; **catalogue** : item `toc` présent, id unique (relecture I2).
-- [ ] **Step 4 : run + build + vérification manuelle** — cliquer un lien `[[#Titre]]` résout réellement vers le titre ; **titres dupliqués** → résolution vers la première occurrence (comme Notion).
-- [ ] **Step 5 : commit** — `feat: bloc table des matières (toc)`
+- [x] **Step 1 : tests** — parsing : ```toc vide → défauts, `profondeur: 2` respecté ; `construireToc` : hiérarchie h1/h2/h3 convertie en niveaux indentés, headings exclus selon profondeur, numérotation `1.`/`1.1.` si demandée ; cibles avec caractères spéciaux échappés ; **catalogue** : item `toc` présent, id unique (relecture I2). *(écart assumé : cibles résolues par l'API `openLinkText`, sans échappement — rapport T12 « Choix »)*
+- [x] **Step 4 : run + build + vérification manuelle** — cliquer un lien `[[#Titre]]` résout réellement vers le titre ; **titres dupliqués** → résolution vers la première occurrence (comme Notion). *(vérification manuelle réelle → checklist auteur T18 du rapport)*
+- [x] **Step 5 : commit** — `feat: bloc table des matières (toc)` (`0b488b2` + fix relecture `20a0c50`, poussés)
 
 ### Tâche 13 : couleurs de bloc (marqueur `%%couleur%%`)
 
