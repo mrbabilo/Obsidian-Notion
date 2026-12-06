@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 // sous Node. Chaque test n'appartient qu'à un seul projet (le projet Node exclut
 // les dossiers jsdom), sinon il s'exécuterait deux fois.
 // `tests/slash/dom/` héberge la popover du menu slash et un vrai `EditorView` de CodeMirror.
-const DOSSIERS_DOM = ["tests/blocs/**", "tests/toolbar/**", "tests/slash/dom/**", "tests/poignees/dom/**"];
+const DOSSIERS_DOM = ["tests/blocs/**", "tests/couleurs/**", "tests/toolbar/**", "tests/slash/dom/**", "tests/poignees/dom/**"];
 
 export default defineConfig({
 	test: {

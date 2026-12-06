@@ -42,6 +42,12 @@ describe("NotionFlowPlugin", () => {
 		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
 	});
 
+	it("enregistre le post-processeur de lecture des couleurs (aucun conflit possible, contrairement aux langages)", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		expect(enregistrementsDe(plugin).postProcesseurs).toHaveLength(1);
+	});
+
 	it("complète des réglages enregistrés partiels avec les valeurs par défaut", async () => {
 		const plugin = creerPlugin();
 		await plugin.saveData({ caractereMenu: "!" });

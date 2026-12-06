@@ -211,14 +211,28 @@ describe("poignées — « + » insère un paragraphe et ouvre le slash", () => 
 });
 
 describe("poignées — « … » ouvre le menu d'actions", () => {
-	it("construit un menu statique Dupliquer / Copier / Supprimer, au clic", () => {
+	it("construit un menu statique Dupliquer / Copier / Couleur / Supprimer, au clic", () => {
 		const vue = creer("A\nB");
 		survoler(vue, 0);
 		cliquer(bouton(vue, ".nf-poignees__actions"));
 		const menu = dernierMenu();
 		expect(menu.visible).toBe(true);
-		expect(menu.items.map((item) => item.titre).sort()).toEqual([t("poignees.copier"), t("poignees.dupliquer"), t("poignees.supprimer")].sort());
+		expect(menu.items.map((item) => item.titre).sort()).toEqual([t("poignees.copier"), t("poignees.couleur"), t("poignees.dupliquer"), t("poignees.supprimer")].sort());
 		expect(menu.document).toBe(vue.dom.ownerDocument);
+	});
+
+	it("Couleur ouvre un sous-menu des 19 couleurs ; un choix marque la dernière ligne du bloc", () => {
+		const vue = creer("- item\n  suite");
+		survoler(vue, 0);
+		cliquer(bouton(vue, ".nf-poignees__actions"));
+		dernierMenu()
+			.items.find((item) => item.titre === t("poignees.couleur"))!
+			.cliquer();
+		const sousMenu = dernierMenu();
+		expect(sousMenu.items).toHaveLength(19);
+		expect(sousMenu.document).toBe(vue.dom.ownerDocument);
+		sousMenu.items.find((item) => item.titre === t("couleurs.green_background"))!.cliquer();
+		expect(vue.state.doc.toString()).toBe("- item\n  suite %%couleur: green_background%%");
 	});
 
 	it("Dupliquer copie le bloc sous lui", () => {

@@ -39,7 +39,9 @@ import { EditorView, ViewPlugin, type PluginValue, type ViewUpdate } from "@code
 import { setIcon } from "obsidian";
 import type { NoeudSyntaxe } from "../arbre/adaptateur";
 import { adapterArbre } from "../arbre/adaptateur";
+import { blocAtomique } from "../poignees/bloc-atomique";
 import { t } from "../i18n";
+import { CLASSES_COULEURS, poserMarqueur, type CléCouleur } from "../couleurs/marqueur";
 import { planEnveloppement, planLien, type ContexteSelection, type PlanFormat } from "./mise-en-forme";
 import { positionToolbar } from "./position";
 
@@ -215,10 +217,83 @@ class VueToolbar implements PluginValue {
 			});
 			el.appendChild(bouton);
 		}
+		el.appendChild(this.boutonCouleur(doc));
+		el.appendChild(this.palette(doc));
 		// Annulé : cliquer dans la barre (bouton, écart, bord) ne déplace ni le focus ni la sélection.
 		el.addEventListener("mousedown", (evenement) => evenement.preventDefault());
 		doc.body.appendChild(el);
 		return { el, plage };
+	}
+
+	/** Le sixième bouton : la palette des 19 couleurs (comme le sélecteur de Notion). */
+	private boutonCouleur(doc: Document): HTMLButtonElement {
+		const bouton = doc.createElement("button");
+		bouton.type = "button";
+		bouton.className = "nf-toolbar__bouton nf-toolbar__couleur";
+		bouton.setAttribute("aria-label", t("toolbar.couleur"));
+		bouton.title = t("toolbar.couleur");
+		bouton.tabIndex = -1;
+		setIcon(bouton, "palette");
+		bouton.addEventListener("click", (evenement) => {
+			evenement.preventDefault();
+			evenement.stopPropagation();
+			this.basculerPalette();
+		});
+		return bouton;
+	}
+
+	/** Le panneau des 19 couleurs : un point de palette et le libellé français par entrée. */
+	private palette(doc: Document): HTMLElement {
+		const panneau = doc.createElement("div");
+		panneau.className = "nf-toolbar__palette";
+		panneau.hidden = true;
+		panneau.setAttribute("role", "menu");
+		for (const cle of Object.keys(CLASSES_COULEURS) as CléCouleur[]) {
+			const item = doc.createElement("button");
+			item.type = "button";
+			item.tabIndex = -1;
+			item.className = "nf-toolbar__couleur-item";
+			item.setAttribute("role", "menuitem");
+			const libelle = t(`couleurs.${cle}`);
+			item.setAttribute("aria-label", libelle);
+			item.title = libelle;
+			const point = doc.createElement("span");
+			point.className = "nf-toolbar__couleur-point";
+			// `default` n'a pas de palette : un point vide (héritage), les autres portent leur couleur.
+			if (cle !== "default") point.style.background = `var(--nf-palette-${cle})`;
+			item.append(point, doc.createTextNode(libelle));
+			item.addEventListener("click", (evenement) => {
+				evenement.preventDefault();
+				evenement.stopPropagation();
+				this.appliquerCouleur(cle);
+			});
+			panneau.appendChild(item);
+		}
+		return panneau;
+	}
+
+	/** Ouvre ou ferme la palette ; l'ouvrir referme l'autre état, la fermeture de la toolbar la retire. */
+	private basculerPalette(): void {
+		const panneau = this.boite?.el.querySelector<HTMLElement>(".nf-toolbar__palette");
+		if (panneau) panneau.hidden = !panneau.hidden;
+	}
+
+	/**
+	 * La couleur du bouton cliqué se pose en fin de **dernière ligne du bloc atomique** servi par la
+	 * toolbar (bloc de la tête de sélection ; une ligne seule en repli). Le document change : la
+	 * mise à jour ferme toolbar et palette (choix v1, noté au rapport).
+	 */
+	private appliquerCouleur(cle: CléCouleur): void {
+		const { state } = this.view;
+		const arbre = adapterArbre(state);
+		const doc = state.doc;
+		const pos = state.selection.main.head;
+		const bloc = blocAtomique(arbre(pos), doc, arbre);
+		const ligne = doc.line(bloc?.ligneFin ?? doc.lineAt(pos).number);
+		this.view.dispatch({
+			changes: { from: ligne.from, to: ligne.to, insert: poserMarqueur(ligne.text, cle) },
+			userEvent: EVENEMENT_APPLICATION,
+		});
 	}
 
 	/** Applique le plan du bouton sur la plage servie ; le document change, la mise à jour ferme. */

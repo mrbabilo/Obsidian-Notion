@@ -39,7 +39,8 @@
 import { Facet, StateEffect, StateField, type EditorState, type Extension, type Range, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type PluginValue, type ViewUpdate } from "@codemirror/view";
 import { Menu, Notice } from "obsidian";
-import { adapterArbreEnSerie, type NoeudSyntaxe } from "../arbre/adaptateur";
+import { adapterArbre, adapterArbreEnSerie, type NoeudSyntaxe } from "../arbre/adaptateur";
+import { CLASSES_COULEURS, poserMarqueur, type CléCouleur } from "../couleurs/marqueur";
 import { t } from "../i18n";
 import { FACET_REGLAGES } from "../slash/extension";
 import { planDuplication, planInsertionParagraphe, planSuppression, type PlanAction } from "./actions";
@@ -228,9 +229,37 @@ class PoigneesBloc extends WidgetType {
 		const menu = new Menu();
 		menu.addItem((item) => item.setTitle(t("poignees.dupliquer")).setIcon("copy").onClick(() => this.dupliquer(vue)));
 		menu.addItem((item) => item.setTitle(t("poignees.copier")).setIcon("clipboard").onClick(() => this.copier(vue)));
+		menu.addItem((item) => item.setTitle(t("poignees.couleur")).setIcon("palette").onClick(() => this.ouvrirMenuCouleurs(vue, evenement)));
 		menu.addSeparator();
 		menu.addItem((item) => item.setTitle(t("poignees.supprimer")).setIcon("trash").setSection("danger").onClick(() => this.supprimer(vue)));
 		menu.showAtPosition({ x: evenement.clientX, y: evenement.clientY }, vue.dom.ownerDocument);
+	}
+
+	/**
+	 * Sous-menu « Couleur » : l'API `Menu` d'Obsidian n'a pas de sous-menu public — un second menu
+	 * ouvre à la même position, avec les 19 couleurs (libellés français, comme Notion). Chaque choix
+	 * pose le marqueur en fin de **dernière ligne du bloc** servi par la poignée.
+	 */
+	private ouvrirMenuCouleurs(vue: EditorView, evenement: MouseEvent): void {
+		const sousMenu = new Menu();
+		for (const cle of Object.keys(CLASSES_COULEURS) as CléCouleur[]) {
+			sousMenu.addItem((item) => item.setTitle(t(`couleurs.${cle}`)).onClick(() => this.appliquerCouleur(vue, cle)));
+		}
+		sousMenu.showAtPosition({ x: evenement.clientX, y: evenement.clientY }, vue.dom.ownerDocument);
+	}
+
+	private appliquerCouleur(vue: EditorView, cle: CléCouleur): void {
+		const arbre = adapterArbre(vue.state);
+		const doc = vue.state.doc;
+		const bloc = blocAtomique(arbre(this.bloc.de), doc, arbre) ?? this.bloc;
+		const ligne = doc.line(bloc.ligneFin);
+		const texte = poserMarqueur(ligne.text, cle);
+		vue.dispatch({
+			changes: { from: ligne.from, to: ligne.to, insert: texte },
+			selection: { anchor: ligne.from + texte.length },
+			scrollIntoView: true,
+			userEvent: "input.notion-flow.poignees",
+		});
 	}
 
 	private dupliquer(vue: EditorView): void {

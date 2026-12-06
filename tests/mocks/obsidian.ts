@@ -293,6 +293,8 @@ export interface EnregistrementsPlugin {
 	langagesPris: Set<string>;
 	/** Langages dont l'enregistrement lève une autre erreur que « already registered » (valeur : son message). */
 	erreursAutres: Map<string, string>;
+	/** Processeurs de lecture passés à `registerMarkdownPostProcessor` (aucun conflit possible). */
+	postProcesseurs: MarkdownPostProcessor[];
 }
 
 /** Gestionnaire d'un bloc de code, tel que le reçoit `registerMarkdownCodeBlockProcessor`. */
@@ -401,7 +403,7 @@ export class Plugin extends Component {
 		super();
 		this.app = app;
 		this.manifest = manifest;
-		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map() });
+		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map(), postProcesseurs: [] });
 	}
 
 	addSettingTab(onglet: PluginSettingTabReel): void {
@@ -410,6 +412,11 @@ export class Plugin extends Component {
 
 	registerEditorExtension(extension: Extension): void {
 		enregistrementsDe(this).extensions.push(extension);
+	}
+
+	registerMarkdownPostProcessor(processeur: MarkdownPostProcessor): MarkdownPostProcessor {
+		enregistrementsDe(this).postProcesseurs.push(processeur);
+		return processeur;
 	}
 
 	registerMarkdownCodeBlockProcessor(

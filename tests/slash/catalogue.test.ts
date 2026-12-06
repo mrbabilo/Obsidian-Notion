@@ -97,6 +97,13 @@ describe("construireCatalogue — structure", () => {
 		expect(ordre).toEqual(GROUPES);
 	});
 
+	it("contient l'entrée Couleur, dont le modèle pose le gabarit du marqueur (curseur sur la clé)", () => {
+		const couleur = parId("couleur");
+		expect(couleur.modele).toContain("%%couleur: ");
+		expect(couleur.modele).toContain(MARQUEUR_CURSEUR);
+		expect(resoudreModele(couleur.modele).texte).toContain("%%couleur: %%");
+	});
+
 	it("n'a pas de type de bloc courant en double", () => {
 		const types = catalogue.map((i) => i.type).filter((type) => type !== null);
 		expect(new Set(types).size).toBe(types.length);

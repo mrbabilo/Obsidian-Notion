@@ -247,6 +247,14 @@ export function construireCatalogue(): ItemCatalogue[] {
 			modele: `\n> [!note]- ${MARQUEUR_CURSEUR}\n> \n`,
 			raccourciMarkdown: "> [!]-",
 		}),
+		// Couleur du bloc : le gabarit du marqueur (curseur sur la clé) ; le choix des 19 couleurs
+		// se fait dans la toolbar et le menu « … » (le menu slash n'a pas de sous-menu).
+		insertion(divers, {
+			id: "couleur",
+			label: t("slash.item.couleur"),
+			motsCles: ["couleur", "color", "fond", "teinte"],
+			modele: ` %%couleur: ${MARQUEUR_CURSEUR}%%`,
+		}),
 		insertion(divers, {
 			id: "divider",
 			label: t("slash.item.divider"),

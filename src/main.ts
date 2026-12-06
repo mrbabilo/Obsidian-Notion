@@ -5,6 +5,8 @@ import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
 import { creerExtensionPoignees } from "./poignees/extension";
 import { creerExtensionToolbar } from "./toolbar/extension";
+import { creerExtensionCouleurs } from "./couleurs/extension";
+import { creerPostProcesseurCouleurs } from "./couleurs/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import type { Extension } from "@codemirror/state";
 
@@ -31,6 +33,7 @@ export default class NotionFlowPlugin extends Plugin {
 	 */
 	chargementExtensions(): void {
 		this.enregistrerBlocsStyles();
+		this.enregistrerPostProcesseurs();
 		this.enregistrerExtensions();
 	}
 
@@ -57,7 +60,7 @@ export default class NotionFlowPlugin extends Plugin {
 
 	/** Les extensions d'éditeur pour les réglages courants. */
 	private extensionsCourantes(): Extension[] {
-		return [this.extensionMenu(), this.extensionPoignees(), this.extensionToolbar()];
+		return [this.extensionMenu(), this.extensionPoignees(), this.extensionToolbar(), creerExtensionCouleurs()];
 	}
 
 	/** L'extension du menu pour les réglages courants (déclencheur, indication sur la ligne vide). */
@@ -76,6 +79,16 @@ export default class NotionFlowPlugin extends Plugin {
 	/** L'extension de la toolbar de sélection pour les réglages courants. */
 	private extensionToolbar(): Extension {
 		return creerExtensionToolbar({ activees: this.settings.toolbarSelection });
+	}
+
+	/**
+	 * La lecture des couleurs de bloc (`%%couleur: x%%`, tâche 13) : Obsidian masque nativement les
+	 * commentaires, la couleur se relit donc depuis le texte brut de la section. Pas de conflit
+	 * possible (contrairement aux langages de bloc) : `registerMarkdownPostProcessor` est un
+	 * enregistrement simple, sans garde.
+	 */
+	private enregistrerPostProcesseurs(): void {
+		this.registerMarkdownPostProcessor(creerPostProcesseurCouleurs());
 	}
 
 	private enregistrerExtensions(): void {

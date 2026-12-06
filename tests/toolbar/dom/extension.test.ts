@@ -52,7 +52,7 @@ function fixerEditeur(vue: EditorView): void {
 }
 
 describe("toolbar — ouverture au pointeur", () => {
-	it("apparaît au-dessus d'une sélection au pointeur, avec ses cinq boutons français", async () => {
+	it("apparaît au-dessus d'une sélection au pointeur, avec ses six boutons français", async () => {
 		const vue = creer("Premier\nDeuxième");
 		fixerEditeur(vue);
 		vue.coordsAtPos = (pos) => ({ left: 150, right: pos === 0 ? 210 : 260, top: 300, bottom: 320 });
@@ -60,13 +60,14 @@ describe("toolbar — ouverture au pointeur", () => {
 		const boite = await placée(vue);
 		expect(boite.getAttribute("role")).toBe("toolbar");
 		expect(boite.getAttribute("aria-label")).toBe(t("toolbar.titre"));
-		expect(boite.querySelectorAll(".nf-toolbar__bouton")).toHaveLength(5);
+		expect(boite.querySelectorAll(".nf-toolbar__bouton")).toHaveLength(6);
 		for (const [classe, cle] of [
 			[".nf-toolbar__gras", "toolbar.gras"],
 			[".nf-toolbar__italique", "toolbar.italique"],
 			[".nf-toolbar__surlignage", "toolbar.surlignage"],
 			[".nf-toolbar__code", "toolbar.code"],
 			[".nf-toolbar__lien", "toolbar.lien"],
+			[".nf-toolbar__couleur", "toolbar.couleur"],
 		] as const) {
 			expect(bouton(vue, classe).getAttribute("aria-label"), cle).toBe(t(cle));
 			expect(bouton(vue, classe).tabIndex).toBe(-1);
@@ -82,9 +83,28 @@ describe("toolbar — ouverture au pointeur", () => {
 			[".nf-toolbar__surlignage", "highlighter"],
 			[".nf-toolbar__code", "code"],
 			[".nf-toolbar__lien", "link"],
+			[".nf-toolbar__couleur", "palette"],
 		] as const) {
 			expect(bouton(vue, classe).querySelector("svg")?.getAttribute("data-icon"), classe).toBe(icone);
 		}
+	});
+
+	it("Couleur ouvre une palette des 19 ; un choix marque la dernière ligne du bloc de la sélection", async () => {
+		const vue = creer("- item\n  suite\ntroisième");
+		fixerEditeur(vue);
+		vue.coordsAtPos = (pos) => ({ left: 150, right: 210, top: 300, bottom: 320 });
+		sélectionner(vue, 4, 8); // dans « suite », deuxième ligne de l'item
+		const boite = await placée(vue);
+		const palette = boite.querySelector<HTMLElement>(".nf-toolbar__palette");
+		expect(palette?.hidden).toBe(true);
+		bouton(vue, ".nf-toolbar__couleur").click();
+		expect(palette?.hidden).toBe(false);
+		expect(palette?.querySelectorAll(".nf-toolbar__couleur-item")).toHaveLength(19);
+		const vertFond = [...palette!.querySelectorAll<HTMLButtonElement>(".nf-toolbar__couleur-item")].find(
+			(item) => item.getAttribute("aria-label") === t("couleurs.green_background"),
+		)!;
+		vertFond.click();
+		expect(vue.state.doc.toString()).toBe("- item\n  suite %%couleur: green_background%%\ntroisième");
 	});
 
 	it("est placée par la géométrie pure : au-dessus de la sélection, coordonnées du viewport", async () => {

@@ -206,6 +206,81 @@
 	font-style: italic;
 }
 
+/* ── Couleurs de bloc (marqueur %%couleur: x%%, tâche 13) ───────────
+ * La palette est celle de Notion (19 valeurs : couleurs de texte et `_background`), traduite pour
+ * les deux thèmes : les variables `--nf-palette-*` portent la clé de l'API (les styles globaux de
+ * la tâche 15 les réutiliseront). Une classe `nf-c-*` par clé — les « fond » colorent le fond de
+ * la ligne, les autres le texte ; `default` ne met rien (héritage, classe posée pour la symétrie).
+ */
+:root {
+	--nf-palette-gray: #787774;
+	--nf-palette-brown: #976d57;
+	--nf-palette-orange: #cb7554;
+	--nf-palette-yellow: #c29e47;
+	--nf-palette-green: #648762;
+	--nf-palette-blue: #5a9bc4;
+	--nf-palette-purple: #9065b0;
+	--nf-palette-pink: #c14c8a;
+	--nf-palette-red: #d44c47;
+	--nf-palette-gray_background: rgb(227, 226, 224);
+	--nf-palette-brown_background: rgb(240, 181, 148);
+	--nf-palette-orange_background: rgb(251, 206, 178);
+	--nf-palette-yellow_background: rgb(253, 237, 178);
+	--nf-palette-green_background: rgb(219, 238, 218);
+	--nf-palette-blue_background: rgb(204, 228, 246);
+	--nf-palette-purple_background: rgb(234, 218, 243);
+	--nf-palette-pink_background: rgb(246, 221, 233);
+	--nf-palette-red_background: rgb(255, 224, 222);
+}
+
+body.theme-dark {
+	--nf-palette-gray: #9b9a97;
+	--nf-palette-brown: #a97d61;
+	--nf-palette-orange: #cc9167;
+	--nf-palette-yellow: #cbad5c;
+	--nf-palette-green: #7da97c;
+	--nf-palette-blue: #6fb0d3;
+	--nf-palette-purple: #a063c1;
+	--nf-palette-pink: #d35c97;
+	--nf-palette-red: #e16f6a;
+	--nf-palette-gray_background: rgb(69, 69, 67);
+	--nf-palette-brown_background: rgb(84, 60, 47);
+	--nf-palette-orange_background: rgb(88, 62, 32);
+	--nf-palette-yellow_background: rgb(89, 79, 36);
+	--nf-palette-green_background: rgb(51, 89, 51);
+	--nf-palette-blue_background: rgb(43, 86, 113);
+	--nf-palette-purple_background: rgb(79, 52, 107);
+	--nf-palette-pink_background: rgb(96, 44, 73);
+	--nf-palette-red_background: rgb(99, 44, 43);
+}
+
+.nf-c-gray   { color: var(--nf-palette-gray); }
+.nf-c-brown  { color: var(--nf-palette-brown); }
+.nf-c-orange { color: var(--nf-palette-orange); }
+.nf-c-yellow { color: var(--nf-palette-yellow); }
+.nf-c-green  { color: var(--nf-palette-green); }
+.nf-c-blue   { color: var(--nf-palette-blue); }
+.nf-c-purple { color: var(--nf-palette-purple); }
+.nf-c-pink   { color: var(--nf-palette-pink); }
+.nf-c-red    { color: var(--nf-palette-red); }
+
+.nf-c-fond-gris   { background-color: var(--nf-palette-gray_background); }
+.nf-c-fond-brun   { background-color: var(--nf-palette-brown_background); }
+.nf-c-fond-orange { background-color: var(--nf-palette-orange_background); }
+.nf-c-fond-jaune  { background-color: var(--nf-palette-yellow_background); }
+.nf-c-fond-vert   { background-color: var(--nf-palette-green_background); }
+.nf-c-fond-bleu   { background-color: var(--nf-palette-blue_background); }
+.nf-c-fond-violet { background-color: var(--nf-palette-purple_background); }
+.nf-c-fond-rose   { background-color: var(--nf-palette-pink_background); }
+.nf-c-fond-rouge  { background-color: var(--nf-palette-red_background); }
+
+/* Le marqueur masqué par la `Decoration.mark` de l'extension (relecture n° 2, B1) : le texte reste
+ * dans le document, le span ne rend rien. Hors curseur seulement — l'extension ne pose pas la
+ * marque quand la sélection touche la plage, et le commentaire redevient celui d'Obsidian. */
+.nf-marqueur-masque {
+	display: none;
+}
+
 /* ── Coexistence avec le live preview d'Obsidian ─────────────────────
  * En live preview, Obsidian rend lui-même nos blocs dans un widget
  * `div.cm-preview-code-block.cm-embed-block.cm-lang-<type>` : les styles `nf-*` ci-dessus s'y
@@ -498,6 +573,49 @@
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-s);
 	color: var(--text-normal);
+}
+
+/* La palette des 19 couleurs (bouton « palette ») : colonne sous la toolbar, un point de palette
+ * et le libellé par entrée. Que des variables d'Obsidian (la palette Notion est plus haut). */
+.nf-toolbar__palette {
+	position: absolute;
+	top: calc(100% + var(--size-2-2));
+	left: 0;
+	display: grid;
+	grid-template-columns: repeat(2, auto);
+	gap: var(--size-2-1);
+	padding: var(--size-2-2);
+	min-width: 12em;
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+}
+
+.nf-toolbar__couleur-item {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding: var(--size-2-1) var(--size-2-2);
+	border: none;
+	border-radius: var(--radius-s);
+	background-color: transparent;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	text-align: start;
+	cursor: var(--cursor, default);
+}
+
+.nf-toolbar__couleur-item:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.nf-toolbar__couleur-point {
+	width: var(--size-4-3);
+	height: var(--size-4-3);
+	flex: none;
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: 50%;
 }
 
 .nf-toolbar__bouton {
