@@ -48,7 +48,7 @@ describe("styles.css — coexistence avec le live preview", () => {
 		expect(base.length).toBeGreaterThan(0);
 	});
 
-	it("cible les cinq langages sur le widget `.cm-preview-code-block`, en base et au survol", () => {
+	it("cible tous les langages sur le widget `.cm-preview-code-block`, en base et au survol", () => {
 		for (const type of TYPES_BLOC) {
 			const cible = `.cm-preview-code-block.cm-lang-${type}`;
 			expect(base.some((r) => r.selecteurs.some((s) => s.includes(cible))), `base ${type}`).toBe(true);
