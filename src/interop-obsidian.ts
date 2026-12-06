@@ -43,3 +43,41 @@ export function executerCommandeParId(app: App, id: string): boolean {
 		return false;
 	}
 }
+
+/**
+ * Forme minimale supposée de `app.plugins` (registre des plugins installés, encore une API
+ * hors typings officiels). On ne lit que ce que la coexistence Templater demande : le
+ * réglage `enable_folder_templates` (déclencheur) et la liste `folder_templates`
+ * (`{folder, template}[]`, dossier « / » = partout). Tout est défensif : une forme
+ * inattendue vaut « inactif », jamais une exception.
+ */
+interface AppAvecPlugins {
+	plugins?: {
+		plugins?: Record<string, { settings?: unknown }>;
+	};
+}
+
+/** Ce que la coexistence Templater doit savoir : déclencheur actif, dossiers couverts. */
+export interface InfoTemplater {
+	actif: boolean;
+	dossiers: string[];
+}
+
+/** Renvoie « inactif » pour toute forme inattendue ; `actif: true` dès que Templater gère des modèles par dossier. */
+export function templaterInfo(app: App): InfoTemplater {
+	try {
+		const plugins = (app as unknown as AppAvecPlugins).plugins?.plugins;
+		const reglages = plugins?.["templater-obsidian"]?.settings;
+		if (typeof reglages !== "object" || reglages === null) return { actif: false, dossiers: [] };
+		const { enable_folder_templates: declencheur, folder_templates: liste } = reglages as Record<string, unknown>;
+		if (declencheur !== true) return { actif: false, dossiers: [] };
+		const dossiers = Array.isArray(liste)
+			? liste
+					.map((entree) => (typeof (entree as { folder?: unknown } | null)?.folder === "string" ? ((entree as { folder: string }).folder) : ""))
+					.filter((dossier) => dossier.length > 0)
+			: [];
+		return { actif: true, dossiers };
+	} catch {
+		return { actif: false, dossiers: [] };
+	}
+}

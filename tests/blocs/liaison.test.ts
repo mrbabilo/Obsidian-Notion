@@ -66,9 +66,15 @@ function creerMonde(options: OptionsMonde = {}) {
 	});
 	// Le faux Obsidian hérite de `creerApp()` : le plugin y est chargé, et son chargement appelle
 	// `workspace.updateOptions()` (reconstruction des éditeurs après enregistrement des extensions).
+	// Le vault étend celui de `creerApp()` (un `Events`) : le plugin s'y est branché pour les
+	// modèles automatiques (tâche 14) ; les méthodes spécifiques au test s'ajoutent dessus.
+	const base = creerApp();
 	const app = {
-		...creerApp(),
-		vault: { getFileByPath: (c: string) => (c === sourcePath && !options.sansFichier ? fichier : null), cachedRead },
+		...base,
+		vault: Object.assign(base.vault, {
+			getFileByPath: (c: string) => (c === sourcePath && !options.sansFichier ? fichier : null),
+			cachedRead,
+		}),
 		metadataCache: cache,
 		fileManager: { processFrontMatter },
 	} as unknown as App;

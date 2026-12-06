@@ -461,8 +461,14 @@ export abstract class PluginSettingTab {
 	get containerEl(): HTMLElement {
 		if (!this.conteneur) {
 			const div = document.createElement("div");
-			// `empty()` est une extension d'Obsidian au prototype des éléments.
-			Object.assign(div, { empty: () => div.replaceChildren() });
+			// `empty()` est une extension d'Obsidian au prototype des éléments ; un re-rendu
+			// (`display()`) reconstruit les contrôles : la liste du conteneur repart de zéro.
+			Object.assign(div, {
+				empty: () => {
+					div.replaceChildren();
+					controlesReglages.delete(div);
+				},
+			});
 			this.conteneur = div;
 		}
 		return this.conteneur;
@@ -476,8 +482,12 @@ export abstract class PluginSettingTab {
 /** Application minimale, à enrichir quand du code testé lit `app`. */
 export function creerApp(): App {
 	// `workspace.updateOptions` est appelé par le plugin quand son tableau d'extensions CM6 change
-	// (tâche 8b) : le contrat réel du mock s'étend au fur et à mesure.
-	return { workspace: { updateOptions: () => {} } } as unknown as App;
+	// (tâche 8b) ; `vault.on`/`workspace.onLayoutReady` portent le branchement des modèles
+	// automatiques (tâche 14). Le contrat réel du mock s'étend au fur et à mesure.
+	return {
+		vault: new Events(),
+		workspace: Object.assign(new Events(), { updateOptions: () => {}, onLayoutReady: () => {} }),
+	} as unknown as App;
 }
 
 /** Commande enregistrée par `Setting.addText` / `addToggle`, relue par les tests. */
@@ -532,6 +542,7 @@ export class Setting {
 	addText(construire: (texte: TexteMock) => unknown): this {
 		const rappels: { rappel?: (v: never) => unknown } = {};
 		const texte: TexteMock = {
+			setPlaceholder: () => texte,
 			setValue: (valeur) => {
 				this.ajouter(valeur, rappels);
 				return texte;
@@ -560,9 +571,41 @@ export class Setting {
 		construire(interrupteur);
 		return this;
 	}
+
+	/** Comme le vrai : un bouton secondaire construit par callback, noté comme un contrôle déclenchable. */
+	addExtraButton(construire: (composant: BoutonSecondaireMock) => unknown): this {
+		const rappels: { clic?: () => unknown } = {};
+		const composant: BoutonSecondaireMock = {
+			setIcon: () => composant,
+			setTooltip: () => composant,
+			onClick: (rappel) => {
+				rappels.clic = rappel;
+				return composant;
+			},
+		};
+		construire(composant);
+		const liste = controlesReglages.get(this.conteneur) ?? [];
+		const controle: ControleReglage = {
+			valeur: "",
+			declencher: async () => {
+				rappels.clic?.();
+			},
+		};
+		liste.push(controle);
+		controlesReglages.set(this.conteneur, liste);
+		return this;
+	}
+}
+
+/** Réplique minimale d'`ExtraButtonComponent` : API chaînée, le clic est retenu. */
+export interface BoutonSecondaireMock {
+	setIcon(icone: string): BoutonSecondaireMock;
+	setTooltip(infoBulle: string): BoutonSecondaireMock;
+	onClick(rappel: () => unknown): BoutonSecondaireMock;
 }
 
 export interface TexteMock {
+	setPlaceholder(texte: string): TexteMock;
 	setValue(valeur: string): TexteMock;
 	onChange(rappel: (valeur: string) => unknown): TexteMock;
 }

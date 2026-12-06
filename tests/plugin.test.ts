@@ -3,6 +3,7 @@ import { EditorState } from "@codemirror/state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, MarkdownPostProcessorContext, PluginManifest } from "obsidian";
 import NotionFlowPlugin from "../src/main";
+import { desactiverReglesTemplater } from "../src/modeles/auto";
 import { rendreBloc } from "../src/blocs/rendu";
 import { TYPES_BLOC } from "../src/blocs/types";
 import { DEFAULT_SETTINGS } from "../src/settings";
@@ -10,7 +11,7 @@ import { t } from "../src/i18n";
 import { FACET_REGLAGES, type ReglagesMenuSlash } from "../src/slash/extension";
 import { FACET_POIGNEES, type ReglagesPoignees } from "../src/poignees/extension";
 import { FACET_TOOLBAR, type ReglagesToolbar } from "../src/toolbar/extension";
-import { controlesReglages, creerApp, enregistrementsDe, messagesNotices, viderNotices } from "./mocks/obsidian";
+import { controlesReglages, creerApp, enregistrementsDe, Events, messagesNotices, viderNotices } from "./mocks/obsidian";
 
 // Même comportement que le vrai `rendreBloc`, mais observable : un gestionnaire neutralisé ne doit pas l'appeler.
 vi.mock("../src/blocs/rendu", async (importOriginal) => {
@@ -32,6 +33,8 @@ describe("NotionFlowPlugin", () => {
 			poigneesActivees: true,
 			toolbarSelection: true,
 			panneauProprietesReplie: false,
+			modelesAutoActives: false,
+			modelesAuto: [],
 		});
 	});
 
@@ -69,14 +72,13 @@ describe("NotionFlowPlugin", () => {
 		expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
 	});
 
-	/**
-	 * Un plugin chargé avec un espace de travail espion : `updateOptions` est ce qu'Obsidian
-	 * appelle quand le tableau d'extensions du plugin change (le mock du module ne le porte pas,
-	 * `creerApp` restant minimal pour les autres tests).
-	 */
+	/** Un plugin chargé avec un app complet (vault/workspace événementiels, plugins optionnels). */
 	function creerPluginAvecMenu(): { plugin: NotionFlowPlugin; miseAJourOptions: ReturnType<typeof vi.fn> } {
 		const miseAJourOptions = vi.fn();
-		const app = { workspace: { updateOptions: miseAJourOptions } } as unknown as App;
+		const app = {
+			vault: new Events(),
+			workspace: Object.assign(new Events(), { updateOptions: miseAJourOptions, onLayoutReady: () => {} }),
+		} as unknown as App;
 		return { plugin: new NotionFlowPlugin(app, manifeste), miseAJourOptions };
 	}
 
@@ -156,9 +158,10 @@ describe("onglet de réglages", () => {
 		const onglet = enregistrementsDe(plugin).onglets[0];
 		expect(onglet).toBeDefined();
 		onglet?.display();
-		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(5);
+		// Texte du caractère, 5 interrupteurs (dont modèles automatiques), bouton d'ajout de règle.
+		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(7);
 		// Les clés de ces textes sont composées dynamiquement : le test de src/ ne les voit pas.
-		for (const cle of ["placeholderMenu", "poigneesActivees", "toolbarSelection", "panneauProprietesReplie"]) {
+		for (const cle of ["placeholderMenu", "poigneesActivees", "toolbarSelection", "panneauProprietesReplie", "modelesAutoActives"]) {
 			for (const suffixe of ["nom", "desc"]) {
 				const complete = `reglages.${cle}.${suffixe}`;
 				expect(t(complete), complete).not.toBe(complete);
@@ -302,5 +305,128 @@ describe("langage de bloc déjà pris par un autre plugin (ex. Buttons : ```butt
 		await plugin.onload();
 		expect(messagesNotices()).toEqual([]);
 		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(6);
+	});
+});
+
+describe("modèles automatiques par dossier (tâche 14)", () => {
+	beforeEach(() => viderNotices());
+
+	/** Un app complet, avec (ou sans) Templater installé et ses réglages non officiels. */
+	function creerAppAvecTemplater(reglagesTemplater: unknown | undefined): NotionFlowPlugin {
+		const app = {
+			vault: new Events(),
+			workspace: Object.assign(new Events(), { updateOptions: () => {}, onLayoutReady: () => {} }),
+			...(reglagesTemplater === undefined ? {} : { plugins: { plugins: { "templater-obsidian": { settings: reglagesTemplater } } } }),
+		} as unknown as App;
+		return new NotionFlowPlugin(app, manifeste);
+	}
+
+	it("un data.json malformé est assaini au chargement : interrupteur coercé, règles invalides jetées", async () => {
+		const plugin = creerAppAvecTemplater(undefined);
+		await plugin.saveData({ modelesAutoActives: "oui", modelesAuto: [{ dossier: "02", modele: "M" }, "x", { dossier: "" }] });
+		await plugin.onload();
+		expect(plugin.settings.modelesAutoActives).toBe(false);
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "02", modele: "M" }]);
+	});
+
+	it("Templater actif sur un dossier réglé : la règle est retirée et sauvegardée, une notice nomme le dossier", async () => {
+		const plugin = creerAppAvecTemplater({
+			enable_folder_templates: true,
+			folder_templates: [{ folder: "02", template: "t.md" }],
+		});
+		await plugin.saveData({
+			modelesAutoActives: true,
+			modelesAuto: [{ dossier: "02", modele: "M" }, { dossier: "03", modele: "N" }],
+		});
+		await plugin.onload();
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "03", modele: "N" }]);
+		expect(await plugin.loadData()).toMatchObject({ modelesAuto: [{ dossier: "03", modele: "N" }] });
+		expect(messagesNotices()).toEqual([t("modeles.templater", { dossiers: "02" })]);
+	});
+
+	it("Templater actif mais dossiers disjoints, ou déclencheur inactif : rien ne bouge, aucune notice", async () => {
+		const plugin = creerAppAvecTemplater({
+			enable_folder_templates: true,
+			folder_templates: [{ folder: "09 Archive", template: "t.md" }],
+		});
+		await plugin.saveData({ modelesAutoActives: true, modelesAuto: [{ dossier: "02", modele: "M" }] });
+		await plugin.onload();
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "02", modele: "M" }]);
+		expect(messagesNotices()).toEqual([]);
+
+		const plugin2 = creerAppAvecTemplater({
+			enable_folder_templates: false,
+			folder_templates: [{ folder: "02", template: "t.md" }],
+		});
+		await plugin2.saveData({ modelesAutoActives: true, modelesAuto: [{ dossier: "02", modele: "M" }] });
+		await plugin2.onload();
+		expect(plugin2.settings.modelesAuto).toEqual([{ dossier: "02", modele: "M" }]);
+		expect(messagesNotices()).toEqual([]);
+	});
+
+	it("desactiverReglesTemplater est idempotent : un second passage ne retire rien de plus, aucune notice", async () => {
+		const plugin = creerAppAvecTemplater({
+			enable_folder_templates: true,
+			folder_templates: [{ folder: "02", template: "t.md" }],
+		});
+		await plugin.saveData({
+			modelesAutoActives: true,
+			modelesAuto: [{ dossier: "02", modele: "M" }, { dossier: "03", modele: "N" }],
+		});
+		await plugin.onload();
+		viderNotices();
+		const dossiers = await desactiverReglesTemplater(plugin);
+		expect(dossiers).toEqual([]);
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "03", modele: "N" }]);
+		expect(messagesNotices()).toEqual([]);
+	});
+
+	it("l'ajout d'une règle vide n'écrit pas dans data.json : la sauvegarde suit la première saisie", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		const [boutonAjouter] = controlesReglages.get(onglet.containerEl)!.slice(6);
+		await boutonAjouter!.declencher(true);
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "", modele: "" }]);
+		// Rien de persisté tant que rien n'est saisi (la règle vide serait jetée au rechargement).
+		expect(await plugin.loadData()).toBeNull();
+		await onglet.display();
+		const [champDossier] = controlesReglages.get(onglet.containerEl)!.slice(6);
+		await champDossier!.declencher("02 Notes");
+		expect(await plugin.loadData()).toMatchObject({ modelesAuto: [{ dossier: "02 Notes", modele: "" }] });
+	});
+
+	it("l'interrupteur des modèles automatiques s'enregistre comme les autres", async () => {		const plugin = creerPlugin();
+		await plugin.onload();
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		const [interrupteur] = controlesReglages.get(onglet.containerEl)!.slice(5);
+		await interrupteur!.declencher(true);
+		expect(plugin.settings.modelesAutoActives).toBe(true);
+		expect(await plugin.loadData()).toMatchObject({ modelesAutoActives: true });
+	});
+
+	it("une règle s'ajoute depuis l'onglet, s'édite, puis se supprime", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		const controles = controlesReglages.get(onglet.containerEl)!;
+		// Aucune règle : le dernier contrôle est le bouton « ajouter ».
+		await controles[6]!.declencher(true);
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "", modele: "" }]);
+
+		onglet.display();
+		const reRendus = controlesReglages.get(onglet.containerEl)!;
+		// Texte, 5 interrupteurs, 2 textes de la règle, bouton supprimer, bouton ajouter.
+		expect(reRendus).toHaveLength(10);
+		await reRendus[6]!.declencher("02 Notes");
+		await reRendus[7]!.declencher("Modèles/Note.md");
+		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "02 Notes", modele: "Modèles/Note.md" }]);
+		expect(await plugin.loadData()).toMatchObject({ modelesAuto: [{ dossier: "02 Notes", modele: "Modèles/Note.md" }] });
+
+		await reRendus[8]!.declencher(true); // bouton « supprimer » de la règle
+		expect(plugin.settings.modelesAuto).toEqual([]);
 	});
 });

@@ -3,6 +3,7 @@ import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
+import { brancherModelesAuto, desactiverReglesTemplater, reglesCorrigees } from "./modeles/auto";
 import { creerExtensionPoignees } from "./poignees/extension";
 import { creerExtensionToolbar } from "./toolbar/extension";
 import { creerExtensionCouleurs } from "./couleurs/extension";
@@ -24,7 +25,20 @@ export default class NotionFlowPlugin extends Plugin {
 	async onload(): Promise<void> {
 		await this.loadSettings();
 		this.addSettingTab(new NotionFlowSettingTab(this.app, this));
+		await this.brancherModeles();
 		this.chargementExtensions();
+	}
+
+	/**
+	 * Modèles automatiques (tâche 14) : le hook de création est posé une fois (il lit les
+	 * réglages courants et les réglages de Templater à chaque événement, un changement de
+	 * réglage ne rebranche rien) ; la coexistence Templater est vérifiée au chargement —
+	 * les règles en chevauchement sont désactivées avec une `Notice`. Attendu par `onload`
+	 * (jamais un rejet non géré) et déterministe dans les tests.
+	 */
+	private async brancherModeles(): Promise<void> {
+		brancherModelesAuto(this);
+		await desactiverReglesTemplater(this);
 	}
 
 	/**
@@ -152,6 +166,9 @@ export default class NotionFlowPlugin extends Plugin {
 		this.settings = { ...DEFAULT_SETTINGS, ...partiels };
 		// Un caractère de menu invalide (ancienne version, data.json édité à la main) : repli sur le défaut.
 		this.settings.caractereMenu = caractereMenuCorrige(this.settings.caractereMenu);
+		// Règles de modèles assainies (data.json édité à la main) : une liste malformée ne casse rien.
+		this.settings.modelesAutoActives = this.settings.modelesAutoActives === true;
+		this.settings.modelesAuto = reglesCorrigees(this.settings.modelesAuto);
 	}
 
 	async saveSettings(): Promise<void> {

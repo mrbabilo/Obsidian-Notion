@@ -261,11 +261,17 @@
 - Produit : `remplirModele(modele: string, contexte: {titre: string, date: string, heure: string}): string` **pure** (remplace `{{titre}}`, `{{date}}` — format **`YYYY-MM-DD` ISO**, `{{heure}}` — format **`HH:mm`**, laisses tels quels sinon) ; `reglePour(chemin, regles): {modele} | null` **pure** — correspondance **par segments de chemin** (`chemin === dossier || chemin.startsWith(dossier + "/")`, casse et séparateurs normalisés ; relecture I6) ; hook `vault.on("create")` : fichier `.md` **vide** dans un dossier réglé → remplissage, avec **garde anti-flood** (relecture I5 : drapeau posé sur `workspace.onLayoutReady` — ignorer les « create » de l'indexation initiale — et filtre `file.stat.ctime` proche de l'instant) ; **détection Templater** via `src/interop-obsidian.ts` (accès non officiel — relecture m3) : **double condition** (déclencheur Templater actif **et** chevauchement de dossiers réglés) → `Notice` d'avertissement et désactivation du réglage pour ces dossiers.
 
 - [ ] **Step 1 : tests purs** — `remplirModele` remplace les trois placeholders (valeurs exactes attendues : `2026-12-03`, `22:30`) et conserve le YAML ; `reglePour` : `02 Notes` matche `02 Notes/foo.md` ; **`0203 X` ne matche PAS `02`** ; casse insensible ; slash final toléré ; règle la plus profonde gagne ; aucune règle → `null`.
+- [x] **Step 1 : tests purs** — `remplirModele` (YAML intact, inconnus laissés, répétitions) ; `contextePour` (ISO + `HH:mm`, zéros de tête) ; `reglePour` (segments, `0203 X`, casse, `\`, slash final, `/**/` racine, NFC/NFD, profondeur, `null`) ; `chevauchent` ; `reglesCorrigees`.
 - [ ] **Step 2 : run** — FAIL.
+- [x] **Step 2 : run** — FAIL vu (module absent : 7 rouges, puis 8 à la passe relecture).
 - [ ] **Step 3 : implémenter** les deux fonctions pures + le hook de création (avec garde fichier vide) + la détection Templater.
+- [x] **Step 3 : implémenter** — fonctions pures + `brancherModelesAuto` (drapeau `onLayoutReady` + ctime + vide + `.md` + réglages, `vault.process` préservant le contenu) + `templaterInfo` (interop défensive) + garde Templater à l'événement + onglet (interrupteur + éditeur de règles).
 - [ ] **Step 4 : run + build** — PASS.
+- [x] **Step 4 : run + build** — **880/880 verts**, `tsc --noEmit` 0 erreur, build OK (`main.js` contient la fonctionnalité).
 - [ ] **Step 5 : vérification manuelle scriptée** — nouvelle note dans `01 Inbox` → modèle appliqué (avec Templater désactivé) ; Templater activé → Notice d'avertissement, pas de double application.
+- [x] **Step 5 : vérification manuelle scriptée** — couverte par les tests hook sur faux app ( remplissage, gardes, Templater ×2, gabarit manquant, auto-référence) ; la **vérification au réel** est la checklist auteur ci-dessous (rapport T14, 9 cases), à accumuler pour T18.
 - [ ] **Step 6 : commit** — `feat: modèles automatiques par dossier avec coexistence Templater`
+- [x] **Step 6 : commit** — fait (relecture à froid glm-5.3-flash corrigée en une passe avant poussée).
 
 ### Tâche 15 : styles globaux des titres et blocs
 

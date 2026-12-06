@@ -22,13 +22,16 @@ function creerContexte(options: {
 	const sourcePath = options.sourcePath ?? "Notes/ma-note.md";
 	const fichier = { path: sourcePath, extension: "md" } as TFile;
 	// Le faux Obsidian hérite de `creerApp()` : le plugin y est chargé (son chargement appelle
-	// `workspace.updateOptions()`).
+	// `workspace.updateOptions()`). Le vault étend celui de `creerApp()` (un `Events`) : le
+	// plugin s'y est branché pour les modèles automatiques (tâche 14) ; les méthodes
+	// spécifiques au test s'ajoutent dessus.
+	const base = creerApp();
 	const app = {
-		...creerApp(),
-		vault: {
+		...base,
+		vault: Object.assign(base.vault, {
 			getFileByPath: (chemin: string) => (chemin === sourcePath && !options.sansFichierSource ? fichier : null),
 			getResourcePath: (f: TFile) => `app://local/${encodeURI(f.path)}`,
-		},
+		}),
 		metadataCache: {
 			getFileCache: (f: TFile) => {
 				if (f !== fichier) return null;

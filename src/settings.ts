@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import { t } from "./i18n";
+import { reglesCorrigees, type RegleModele } from "./modeles/auto";
 import type NotionFlowPlugin from "./main";
 
 export interface NotionFlowSettings {
@@ -13,6 +14,10 @@ export interface NotionFlowSettings {
 	toolbarSelection: boolean;
 	/** Panneau des propriétés replié à l'ouverture d'une note. */
 	panneauProprietesReplie: boolean;
+	/** Remplissage automatique des nouvelles notes vides d'après leur dossier (tâche 14). */
+	modelesAutoActives: boolean;
+	/** Règles « dossier → modèle » appliquées quand `modelesAutoActives` est vrai. */
+	modelesAuto: RegleModele[];
 }
 
 export const DEFAULT_SETTINGS: NotionFlowSettings = {
@@ -21,6 +26,8 @@ export const DEFAULT_SETTINGS: NotionFlowSettings = {
 	poigneesActivees: true,
 	toolbarSelection: true,
 	panneauProprietesReplie: false,
+	modelesAutoActives: false,
+	modelesAuto: [],
 };
 
 /**
@@ -49,6 +56,7 @@ const INTERRUPTEURS: readonly CleBooleenne[] = [
 	"poigneesActivees",
 	"toolbarSelection",
 	"panneauProprietesReplie",
+	"modelesAutoActives",
 ];
 
 /** Interrupteurs qui concernent l'extension du menu slash : leur changement la reconfigure. */
@@ -101,5 +109,58 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 					}),
 				);
 		}
+
+		this.afficherReglesModeles();
+	}
+
+	/**
+	 * Les règles « dossier → modèle » : une ligne par règle (deux champs + suppression),
+	 * un bouton d'ajout à la fin. Toute édition sauvegarde immédiatement ; un ré-affichage
+	 * (`display()`) reconstruit les lignes — le nombre de lignes change, le conteneur est vidé.
+	 */
+	private afficherReglesModeles(): void {
+		const { containerEl } = this;
+		new Setting(containerEl)
+			.setName(t("reglages.modelesAuto.titre"))
+			.setDesc(`${t("reglages.modelesAuto.dossier.desc")} ${t("reglages.modelesAuto.modele.desc")}`)
+			.setHeading();
+
+		this.plugin.settings.modelesAuto.forEach((regle, rang) => {
+			new Setting(containerEl)
+				.addText((texte) =>
+					texte.setPlaceholder(t("reglages.modelesAuto.dossier")).setValue(regle.dossier).onChange(async (valeur) => {
+						this.plugin.settings.modelesAuto[rang]!.dossier = valeur.trim();
+						await this.plugin.saveSettings();
+					}),
+				)
+				.addText((texte) =>
+					texte.setPlaceholder(t("reglages.modelesAuto.modele")).setValue(regle.modele).onChange(async (valeur) => {
+						this.plugin.settings.modelesAuto[rang]!.modele = valeur.trim();
+						await this.plugin.saveSettings();
+					}),
+				)
+				.addExtraButton((bouton) =>
+					bouton
+						.setIcon("trash-2")
+						.setTooltip(t("reglages.modelesAuto.supprimer"))
+						.onClick(async () => {
+							this.plugin.settings.modelesAuto.splice(rang, 1);
+							await this.plugin.saveSettings();
+							this.display();
+						}),
+				);
+		});
+
+		new Setting(containerEl).addExtraButton((bouton) =>
+			bouton
+				.setIcon("plus-with-circle")
+				.setTooltip(t("reglages.modelesAuto.ajouter"))
+				.onClick(() => {
+					// Pas de sauvegarde ici : une règle vide serait jetée au rechargement ; elle sera
+					// persistée par la première saisie de l'utilisateur dans ses champs.
+					this.plugin.settings.modelesAuto.push({ dossier: "", modele: "" });
+					this.display();
+				}),
+		);
 	}
 }
