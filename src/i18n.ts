@@ -21,6 +21,8 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"bloc.rating.libelle": "{valeur} sur {max}",
 	"bloc.rating.groupe": "Évaluation de « {propriete} »",
 	"bloc.rating.etoile": "{n} sur {max}",
+	"bloc.toc.libelle": "Table des matières",
+	"bloc.toc.vide": "Aucun titre dans cette note : ajoutez des titres pour construire la table des matières.",
 	"donnees.fichierIntrouvable": "La note « {note} » est introuvable (renommée ou supprimée ?) : le bloc ne peut ni lire ni écrire sa propriété.",
 	"donnees.fichierIntrouvableSansChemin": "La note de ce bloc est introuvable (l'emplacement du bloc n'est pas connu, par exemple dans un aperçu) : le bloc ne peut ni lire ni écrire sa propriété.",
 	"donnees.noteNonMarkdown": "« {note} » n'est pas une note Markdown (carte de canvas, fichier JSON…) : le bloc reste en lecture seule, rien n'est écrit.",

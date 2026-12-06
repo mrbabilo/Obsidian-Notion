@@ -5,6 +5,7 @@ import { majEvaluation, majProgression } from "./affichage-donnees";
 import { nombreDepuisValeur } from "./donnees";
 import { brancherDonnees } from "./liaison";
 import { parseBloc } from "./registre";
+import { construireToc, type TitreNote } from "./toc";
 import type { ActionBouton, BlocConfig, ContexteRendu, ErreurBloc, TypeBloc } from "./types";
 
 /*
@@ -250,6 +251,69 @@ function rendreEvaluation(config: Extract<BlocConfig, { type: "rating" }>, ctx: 
 	return racine;
 }
 
+// ───────────────────────── Table des matières ─────────────────────────
+
+/**
+ * Titres de la note qui contient le bloc, depuis le cache d'Obsidian, mappés fidèlement
+ * (`HeadingCache.level` → `niveau`, `HeadingCache.heading` → `texte`). Liste vide (jamais
+ * d'exception) si la note est introuvable, le cache absent ou le cache lève.
+ */
+function lireTitres(ctx: ContexteRendu): TitreNote[] {
+	try {
+		const fichier = ctx.app.vault.getFileByPath(ctx.sourcePath);
+		const headings = fichier ? ctx.app.metadataCache.getFileCache(fichier)?.headings ?? [] : [];
+		return headings.map((heading) => ({ niveau: heading.level, texte: heading.heading }));
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * Un clic sur une entrée ouvre le titre par l'API d'Obsidian (`workspace.openLinkText("#Titre",
+ * cheminDeLaNote)`) : la résolution du sous-chemin est la sienne — **première occurrence** d'un
+ * titre dupliqué, défilement sans recharger la note, même pour un titre contenant « | » ou
+ * « [[…]] » (un lien `[[#…]]` écrit en Markdown serait avalé par la syntaxe). L'ancre `href="#…"`
+ * reste posée pour la sémantique et les lecteurs d'écran ; le clic natif est intercepté, et
+ * `preventDefault` empêche aussi un callout de basculer en source (même garde que les boutons).
+ */
+function accrocherLienToc(lien: HTMLAnchorElement, cible: string, ctx: ContexteRendu): void {
+	lien.addEventListener("click", (evenement) => {
+		evenement.preventDefault();
+		void ctx.app.workspace.openLinkText(`#${cible}`, ctx.sourcePath).catch(() => {});
+	});
+}
+
+/**
+ * Rendu initial, **synchrone**, depuis le cache de titres d'Obsidian. v1 : le bloc se rend à
+ * l'affichage (et à chaque re-rendu du bloc lui-même, quand son propre texte change) — il ne se
+ * re-rend pas quand les titres **ailleurs** dans la note changent : Obsidian re-rend une section
+ * d'un document seulement quand elle-même change, et la table des matières n'écoute pas la note
+ * entière (limite assumée de Notion Flow v1).
+ */
+function rendreTableMatieres(config: Extract<BlocConfig, { type: "toc" }>, ctx: ContexteRendu, doc: Document): HTMLElement {
+	const nav = creer(doc, "nav", ["nf-toc"]);
+	nav.setAttribute("aria-label", t("bloc.toc.libelle"));
+	const entrees = construireToc(lireTitres(ctx), config);
+	if (entrees.length === 0) {
+		nav.append(creer(doc, "p", ["nf-toc__vide"], t("bloc.toc.vide")));
+		return nav;
+	}
+	const liste = creer(doc, "ul", ["nf-toc__liste"]);
+	for (const entree of entrees) {
+		const entreeEl = creer(doc, "li", ["nf-toc__entree"]);
+		// L'indentation est une variable CSS posée par entrée : styles.css ne connaît qu'un niveau.
+		entreeEl.style.setProperty("--nf-toc-niveau", String(entree.niveau));
+		if (entree.numero !== undefined) entreeEl.append(creer(doc, "span", ["nf-toc__numero"], entree.numero));
+		const lien = creer(doc, "a", ["nf-toc__lien"], entree.texte) as HTMLAnchorElement;
+		lien.href = `#${entree.cible}`;
+		accrocherLienToc(lien, entree.cible, ctx);
+		entreeEl.append(lien);
+		liste.append(entreeEl);
+	}
+	nav.append(liste);
+	return nav;
+}
+
 /**
  * Élément d'un bloc stylé déjà validé. Ne lève jamais : un problème imprévu devient un bloc d'erreur.
  * `type` est le langage du fence ; il doit correspondre à `config.type`. `doc` est le document dans
@@ -269,6 +333,8 @@ export function creerElementBloc(type: TypeBloc, config: BlocConfig, ctx: Contex
 				return rendreProgression(config, ctx, doc);
 			case "rating":
 				return rendreEvaluation(config, ctx, doc);
+			case "toc":
+				return rendreTableMatieres(config, ctx, doc);
 		}
 	} catch {
 		return creerElementErreur({ message: t("bloc.erreur.inattendue", { type }) }, doc);

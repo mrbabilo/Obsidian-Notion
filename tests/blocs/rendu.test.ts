@@ -9,6 +9,11 @@ import { Events, creerApp, creerCycle, enregistrementsDe, type Component } from 
 /** Faux coffre : des fichiers par chemin, un frontmatter par chemin, des ressources servies en `app://`. */
 function creerContexte(options: {
 	frontmatter?: Record<string, unknown>;
+	/**
+	 * Titres du cache, à la forme exacte d'Obsidian (`HeadingCache` : `level` + `heading`, plus
+	 * `position` que le rendu ne lit pas).
+	 */
+	headings?: { level: number; heading: string }[];
 	/** Chemins/liens que `getFirstLinkpathDest` sait résoudre. */
 	fichiers?: string[];
 	sourcePath?: string;
@@ -25,8 +30,13 @@ function creerContexte(options: {
 			getResourcePath: (f: TFile) => `app://local/${encodeURI(f.path)}`,
 		},
 		metadataCache: {
-			getFileCache: (f: TFile) =>
-				f === fichier && options.frontmatter ? { frontmatter: options.frontmatter } : null,
+			getFileCache: (f: TFile) => {
+				if (f !== fichier) return null;
+				const cache: Record<string, unknown> = {};
+				if (options.frontmatter) cache.frontmatter = options.frontmatter;
+				if (options.headings) cache.headings = options.headings;
+				return Object.keys(cache).length > 0 ? cache : null;
+			},
 			getFirstLinkpathDest: (lien: string) =>
 				(options.fichiers ?? []).includes(lien) ? ({ path: lien } as TFile) : null,
 		},
@@ -335,6 +345,7 @@ describe("rendu dans le document de l'élément reçu (fenêtres popout, éléme
 			creerElementBloc("label", { type: "label", texte: "L", couleur: "red" }, ctx, popout),
 			creerElementBloc("progress", { type: "progress", propriete: "avancement" }, ctx, popout),
 			creerElementBloc("rating", { type: "rating", propriete: "note", max: 3 }, ctx, popout),
+			creerElementBloc("toc", { type: "toc", profondeur: 3, numerotee: false }, ctx, popout),
 			creerElementBloc("card", { type: "label", texte: "x" }, ctx, popout),
 		];
 		for (const el of elements) {
@@ -362,6 +373,7 @@ describe("rendu dans le document de l'élément reçu (fenêtres popout, éléme
 			label: "texte: L\ncouleur: red",
 			progress: "propriete: avancement",
 			rating: "propriete: note\nmax: 3",
+			toc: "profondeur: 2",
 		};
 		for (const type of TYPES_BLOC) rendreBloc(type, sources[type], popout.createElement("div"), ctx);
 		rendreBloc("label", "", popout.createElement("div"), ctx);
@@ -385,6 +397,7 @@ describe("rendu dans le document de l'élément reçu (fenêtres popout, éléme
 			label: "texte: L",
 			progress: "propriete: avancement",
 			rating: "propriete: note\nmax: 3",
+			toc: "",
 		};
 		const conteneurs: HTMLElement[] = [];
 		for (const type of TYPES_BLOC) {
@@ -399,6 +412,89 @@ describe("rendu dans le document de l'élément reçu (fenêtres popout, éléme
 		expect(mesure).not.toHaveBeenCalled();
 		expect(focus).not.toHaveBeenCalled();
 		cycle.unload();
+	});
+});
+
+describe("creerElementBloc — toc", () => {
+	const TITRES = [
+		{ level: 1, heading: "Intro" },
+		{ level: 2, heading: "Première partie" },
+		{ level: 2, heading: "Deuxième partie" },
+		{ level: 3, heading: "Détail" },
+	];
+
+	function contexteToc(headings: { level: number; heading: string }[] | undefined): ContexteRendu {
+		const ctx = creerContexte({ headings });
+		// L’API réelle renvoie une Promise<void> : le mock la reflète (le rendu y appelle .catch).
+		(ctx.app.workspace as { openLinkText: unknown }).openLinkText = vi.fn(async () => undefined);
+		return ctx;
+	}
+
+	const config = (profondeur = 3, numerotee = false): BlocConfig => ({ type: "toc", profondeur, numerotee });
+
+	it("rend un nav.nf-toc avec un lien cliquable par titre, dans l'ordre du document", () => {
+		const el = creerElementBloc("toc", config(), contexteToc(TITRES), document);
+		expect(el.tagName).toBe("NAV");
+		expect(el.classList.contains("nf-toc")).toBe(true);
+		const liens = [...el.querySelectorAll<HTMLAnchorElement>(".nf-toc__lien")];
+		expect(liens.map((a) => a.textContent)).toEqual(["Intro", "Première partie", "Deuxième partie", "Détail"]);
+		// Une vraie ancre (sémantique et lecture d'écran) ; la navigation passe par le workspace.
+		expect(liens.map((a) => a.getAttribute("href"))).toEqual(["#Intro", "#Première partie", "#Deuxième partie", "#Détail"]);
+	});
+
+	it("l'indentation suit la hiérarchie (variable CSS --nf-toc-niveau posée sur chaque entrée)", () => {
+		const el = creerElementBloc("toc", config(), contexteToc(TITRES), document);
+		const entrees = [...el.querySelectorAll<HTMLElement>(".nf-toc__entree")];
+		expect(entrees.map((e) => e.style.getPropertyValue("--nf-toc-niveau"))).toEqual(["1", "2", "2", "3"]);
+	});
+
+	it("applique la profondeur de la configuration", () => {
+		const el = creerElementBloc("toc", config(2), contexteToc(TITRES), document);
+		expect([...el.querySelectorAll(".nf-toc__lien")].map((a) => a.textContent)).toEqual(["Intro", "Première partie", "Deuxième partie"]);
+	});
+
+	it("affiche la numérotation quand la configuration la demande, hors du lien", () => {
+		const el = creerElementBloc("toc", config(3, true), contexteToc(TITRES), document);
+		const numeros = [...el.querySelectorAll(".nf-toc__numero")].map((n) => n.textContent);
+		expect(numeros).toEqual(["1.", "1.1.", "1.2.", "1.2.1."]);
+		// Le lien reste seul dans son entrée : son texte est exactement le titre (cible fidèle).
+		const entrees = [...el.querySelectorAll(".nf-toc__entree")];
+		for (const [i, entree] of entrees.entries()) {
+			const lien = entree.querySelector(".nf-toc__lien");
+			expect(entree.textContent, `entrée ${i}`).toContain(lien?.textContent ?? "");
+		}
+	});
+
+	it("un clic ouvre la cible par l'API d'Obsidian (openLinkText, première occurrence) et n'active pas la navigation native", () => {
+		const ctx = contexteToc(TITRES);
+		const el = creerElementBloc("toc", config(), ctx, document);
+		const lien = el.querySelector<HTMLAnchorElement>(".nf-toc__lien");
+		if (!lien) throw new Error("lien absent");
+		const evenement = new MouseEvent("click");
+		const preventDefault = vi.spyOn(evenement, "preventDefault");
+		lien.dispatchEvent(evenement);
+		expect(preventDefault).toHaveBeenCalled();
+		expect(ctx.app.workspace.openLinkText).toHaveBeenCalledWith("#Intro", "Notes/ma-note.md");
+	});
+
+	it("affiche un message discret sans titres (note vide ou cache pas encore prêt), sans erreur", () => {
+		for (const headings of [[], undefined]) {
+			const el = creerElementBloc("toc", config(), contexteToc(headings), document);
+			expect(el.classList.contains("nf-toc")).toBe(true);
+			expect(el.querySelector(".nf-toc__lien")).toBeNull();
+			expect(el.querySelector(".nf-toc__vide")?.textContent).toBe(t("bloc.toc.vide"));
+			expect(el.querySelector(".nf-erreur")).toBeNull();
+		}
+	});
+
+	it("ne lève pas quand le cache de titres lève", () => {
+		const ctx = creerContexte({ headings: TITRES });
+		(ctx.app.metadataCache as unknown as { getFileCache: () => never }).getFileCache = () => {
+			throw new Error("cache cassé");
+		};
+		const el = creerElementBloc("toc", config(), ctx, document);
+		expect(el.classList.contains("nf-toc")).toBe(true);
+		expect(el.querySelector(".nf-erreur")).toBeNull();
 	});
 });
 
@@ -455,13 +551,14 @@ describe("rendreBloc — du texte du fence à l'élément", () => {
 		expect(el.querySelector(".nf-erreur")?.textContent).toContain("<img src=x");
 	});
 
-	it("rend les 5 types sans lever", () => {
+	it("rend les 6 types sans lever", () => {
 		const sources: Record<TypeBloc, string> = {
 			button: "label: Go\nactions:\n  - type: command\n    valeur: app:reload",
 			card: "titre: T",
 			label: "texte: L",
 			progress: "propriete: p",
 			rating: "propriete: r",
+			toc: "",
 		};
 		for (const type of TYPES_BLOC) {
 			const el = rendre(type, sources[type]);

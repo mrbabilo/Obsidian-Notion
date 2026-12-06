@@ -21,8 +21,8 @@ function invalide(type: Parameters<typeof parseBloc>[0], yaml: string): ErreurBl
 }
 
 describe("TYPES_BLOC / estTypeBloc", () => {
-	it("liste les cinq types de la v1", () => {
-		expect([...TYPES_BLOC]).toEqual(["button", "card", "label", "progress", "rating"]);
+	it("liste les types de la v1", () => {
+		expect([...TYPES_BLOC]).toEqual(["button", "card", "label", "progress", "rating", "toc"]);
 	});
 
 	it("reconnaît les types valides et rejette le reste", () => {

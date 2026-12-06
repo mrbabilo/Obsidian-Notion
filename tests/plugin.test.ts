@@ -260,7 +260,7 @@ describe("langage de bloc déjà pris par un autre plugin (ex. Buttons : ```butt
 			t("bloc.conflitLangage", { langage: "rating" }),
 		]);
 		const acceptes = enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse);
-		expect(acceptes.map((p) => p.langage).sort()).toEqual(["card", "label", "progress"]);
+		expect(acceptes.map((p) => p.langage).sort()).toEqual(["card", "label", "progress", "toc"]);
 		// Les réglages et l'onglet sont bien chargés malgré le conflit.
 		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
 	});
@@ -279,7 +279,7 @@ describe("langage de bloc déjà pris par un autre plugin (ex. Buttons : ```butt
 		await fuite?.gestionnaire("titre: T", el, ctx);
 		expect(el.childNodes).toHaveLength(0);
 		expect(addChild).not.toHaveBeenCalled();
-		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(4);
+		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(5);
 	});
 
 	it("le message réel d'une autre erreur est tronqué dans la notice", async () => {
@@ -291,10 +291,10 @@ describe("langage de bloc déjà pris par un autre plugin (ex. Buttons : ```butt
 		expect(message).toContain("…");
 	});
 
-	it("sans conflit : aucune notice, cinq langages acceptés", async () => {
+	it("sans conflit : aucune notice, tous les langages acceptés", async () => {
 		const plugin = creerPlugin();
 		await plugin.onload();
 		expect(messagesNotices()).toEqual([]);
-		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(5);
+		expect(enregistrementsDe(plugin).processeursBlocs.filter((p) => !p.refuse)).toHaveLength(6);
 	});
 });

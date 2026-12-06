@@ -17,7 +17,7 @@ export interface ContexteRendu {
 export type Resultat<T, E> = { ok: true; valeur: T } | { ok: false; erreur: E };
 
 /** Types de blocs stylés (langage du bloc de code ```button, ```card…). */
-export const TYPES_BLOC = ["button", "card", "label", "progress", "rating"] as const;
+export const TYPES_BLOC = ["button", "card", "label", "progress", "rating", "toc"] as const;
 export type TypeBloc = (typeof TYPES_BLOC)[number];
 
 /** Types d'action d'un bouton. */
@@ -41,7 +41,14 @@ export type BlocConfig =
 	| { type: "label"; texte: string; couleur?: string }
 	| { type: "progress"; propriete: string }
 	/** `max` est toujours résolu (5 par défaut, entier > 0). */
-	| { type: "rating"; propriete: string; max: number };
+	| { type: "rating"; propriete: string; max: number }
+	/**
+	 * `profondeur` est toujours résolu (3 par défaut, entier > 0 : niveaux de titres affichés).
+	 * `numerotee` est toujours résolu (false par défaut : numérotation « 1. », « 1.1. »…).
+	 * Une valeur invalide (profondeur ≤ 0 ou non numérique, numérotation non booléenne) retombe
+	 * sur le défaut **sans erreur** : une table des matières doit toujours s'afficher.
+	 */
+	| { type: "toc"; profondeur: number; numerotee: boolean };
 
 /** Erreur de configuration à afficher à l'utilisateur (message déjà en français). */
 export interface ErreurBloc {

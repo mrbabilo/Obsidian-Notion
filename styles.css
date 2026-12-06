@@ -163,6 +163,49 @@
 	cursor: progress;
 }
 
+/* ── Table des matières ──────────────────────────────────────────── */
+
+.nf-toc__liste {
+	list-style: none;
+	margin: var(--size-4-2) 0;
+	padding: 0;
+}
+
+/* Chaque entrée porte `--nf-toc-niveau` (profondeur effective dans l'arbre affiché) : c'est
+ * elle qui indente, jamais un titre hors de la profondeur affichée. */
+.nf-toc__entree {
+	margin-inline-start: calc((var(--nf-toc-niveau) - 1) * var(--size-4-3));
+	line-height: 1.6;
+}
+
+.nf-toc__numero {
+	margin-inline-end: var(--size-4-1);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.nf-toc__lien {
+	color: var(--text-normal);
+	border-radius: var(--radius-s);
+}
+
+.nf-toc__lien:hover {
+	color: var(--text-accent, var(--interactive-accent));
+	text-decoration: underline;
+}
+
+.nf-toc__lien:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+.nf-toc__vide {
+	margin: var(--size-4-2) 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-style: italic;
+}
+
 /* ── Coexistence avec le live preview d'Obsidian ─────────────────────
  * En live preview, Obsidian rend lui-même nos blocs dans un widget
  * `div.cm-preview-code-block.cm-embed-block.cm-lang-<type>` : les styles `nf-*` ci-dessus s'y
@@ -181,14 +224,16 @@
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-card,
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-label,
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress,
-.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-rating {
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-rating,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-toc {
 	padding: var(--size-2-1);
 }
 
 /* Blocs pleine largeur : le bouton natif « Modifier ce bloc » (en haut à droite, au survol) ne
  * doit pas passer sur le titre d'une carte ni sur la valeur d'une progression. */
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-card,
-.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress {
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-toc {
 	padding-inline-end: var(--size-4-9);
 }
 
@@ -196,7 +241,8 @@
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-card.cm-embed-block:hover,
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-label.cm-embed-block:hover,
 .markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-progress.cm-embed-block:hover,
-.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-rating.cm-embed-block:hover {
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-rating.cm-embed-block:hover,
+.markdown-source-view.mod-cm6 .cm-preview-code-block.cm-lang-toc.cm-embed-block:hover {
 	overflow: visible;
 	cursor: var(--cursor, default);
 }

@@ -151,32 +151,68 @@ function analyserEvaluation(objet: Objet): Resultat<BlocConfig, ErreurBloc> {
 	return ok({ type: "rating", propriete: propriete.valeur, max });
 }
 
+/** Défauts de la table des matières (profondeur 3 niveaux de titres, sans numérotation). */
+const DEFAUTS_TOC: BlocConfig = { type: "toc", profondeur: 3, numerotee: false };
+
+/**
+ * Table des matières : tous ses champs sont facultatifs, et une **valeur invalide retombe sur le
+ * défaut sans erreur** (contrairement aux autres blocs, qui signalent un champ du mauvais type) :
+ * le bloc doit toujours s'afficher, et une table des matières fausse mais silencieuse vaut mieux
+ * qu'une carte d'erreur qui masque le reste de la note.
+ */
+function analyserTableMatieres(objet: Objet): Resultat<BlocConfig, ErreurBloc> {
+	const bruteProfondeur = champ(objet, "profondeur");
+	const profondeur =
+		typeof bruteProfondeur === "number" && Number.isInteger(bruteProfondeur) && bruteProfondeur > 0
+			? bruteProfondeur
+			: 3;
+	return ok({ type: "toc", profondeur, numerotee: champ(objet, "numerotee") === true });
+}
+
 const ANALYSEURS: Readonly<Record<TypeBloc, (objet: Objet) => Resultat<BlocConfig, ErreurBloc>>> = {
 	button: analyserBouton,
 	card: analyserCarte,
 	label: analyserEtiquette,
 	progress: analyserProgression,
 	rating: analyserEvaluation,
+	toc: analyserTableMatieres,
 };
 
+/** Vrai si le contenu ne contient aucune ligne de contenu (vides ou commentaires seuls). */
+function documentSansContenu(yaml: string): boolean {
+	return yaml.split("\n").every((ligne) => {
+		const nettoiee = ligne.trim();
+		return nettoiee === "" || nettoiee.startsWith("#");
+	});
+}
+
 function analyserContenu(type: TypeBloc, yaml: string): Resultat<BlocConfig, ErreurBloc> {
-	if (yaml.trim() === "") return echec(t("bloc.erreur.vide", { type }));
-
 	let brut: unknown;
-	try {
-		// Schéma par défaut de js-yaml ≥ 4 : sûr (aucune balise exécutable comme !!js/function).
-		brut = load(yaml);
-	} catch (erreur) {
-		return echec(
-			t("bloc.erreur.yamlInvalide", { type }),
-			erreur instanceof Error ? erreur.message : undefined,
-		);
+	if (yaml.trim() !== "") {
+		try {
+			// Schéma par défaut de js-yaml ≥ 4 : sûr (aucune balise exécutable comme !!js/function).
+			brut = load(yaml);
+		} catch (erreur) {
+			// js-yaml lève aussi pour un contenu réduit à des commentaires (aucun document) :
+			// c'est un document vide, pas un YAML invalide — le traitement commun ci-dessous
+			// en décide (défauts pour la toc, erreur « vide » pour les autres).
+			if (documentSansContenu(yaml)) brut = undefined;
+			else
+				return echec(
+					t("bloc.erreur.yamlInvalide", { type }),
+					erreur instanceof Error ? erreur.message : undefined,
+				);
+		}
 	}
-
-	// Un bloc fait uniquement de commentaires donne un document vide (undefined ou null).
-	if (brut === undefined || brut === null) return echec(t("bloc.erreur.vide", { type }));
+	// Bloc vide ou fait uniquement de commentaires : document sans contenu (`load` rend undefined,
+	// un « null » explicite aussi). Défauts pour la table des matières (tous ses champs sont
+	// facultatifs — ```toc seul est une écriture légitime), erreur « vide » conservée pour les
+	// autres blocs : un contenu absent doit se voir, pas se transformer en bloc à valeurs par défaut.
+	if (brut === undefined || brut === null) {
+		if (type === "toc") return ok(DEFAUTS_TOC);
+		return echec(t("bloc.erreur.vide", { type }));
+	}
 	if (!estObjet(brut)) return echec(t("bloc.erreur.racine", { type }));
-
 	return ANALYSEURS[type](brut);
 }
 
