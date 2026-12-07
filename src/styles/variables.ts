@@ -94,7 +94,8 @@ export function stylesCorrigees(valeur: unknown): StylesGlobaux {
 		h1: "couleur" in h1 || h1.gras !== undefined ? h1 : {},
 		h2: "couleur" in h2 || h2.gras !== undefined ? h2 : {},
 		h3: "couleur" in h3 || h3.gras !== undefined ? h3 : {},
-		bloc: "couleur" in bloc ? bloc : {},
+		// StyleBloc n'a qu'une couleur : un gras parasite de data.json est jeté ici (relecture T15, N1).
+		bloc: "couleur" in bloc ? { couleur: bloc.couleur } : {},
 	};
 }
 

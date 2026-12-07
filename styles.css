@@ -254,46 +254,50 @@ body.theme-dark {
 	--nf-palette-red_background: rgb(99, 44, 43);
 }
 
-.nf-c-gray   { color: var(--nf-palette-gray); }
-.nf-c-brown  { color: var(--nf-palette-brown); }
-.nf-c-orange { color: var(--nf-palette-orange); }
-.nf-c-yellow { color: var(--nf-palette-yellow); }
-.nf-c-green  { color: var(--nf-palette-green); }
-.nf-c-blue   { color: var(--nf-palette-blue); }
-.nf-c-purple { color: var(--nf-palette-purple); }
-.nf-c-pink   { color: var(--nf-palette-pink); }
-.nf-c-red    { color: var(--nf-palette-red); }
+.nf-c-gray.nf-c-gray.nf-c-gray { color: var(--nf-palette-gray); }
+.nf-c-brown.nf-c-brown.nf-c-brown { color: var(--nf-palette-brown); }
+.nf-c-orange.nf-c-orange.nf-c-orange { color: var(--nf-palette-orange); }
+.nf-c-yellow.nf-c-yellow.nf-c-yellow { color: var(--nf-palette-yellow); }
+.nf-c-green.nf-c-green.nf-c-green { color: var(--nf-palette-green); }
+.nf-c-blue.nf-c-blue.nf-c-blue { color: var(--nf-palette-blue); }
+.nf-c-purple.nf-c-purple.nf-c-purple { color: var(--nf-palette-purple); }
+.nf-c-pink.nf-c-pink.nf-c-pink { color: var(--nf-palette-pink); }
+.nf-c-red.nf-c-red.nf-c-red { color: var(--nf-palette-red); }
 
-.nf-c-fond-gris   { background-color: var(--nf-palette-gray_background); }
-.nf-c-fond-brun   { background-color: var(--nf-palette-brown_background); }
-.nf-c-fond-orange { background-color: var(--nf-palette-orange_background); }
-.nf-c-fond-jaune  { background-color: var(--nf-palette-yellow_background); }
-.nf-c-fond-vert   { background-color: var(--nf-palette-green_background); }
-.nf-c-fond-bleu   { background-color: var(--nf-palette-blue_background); }
-.nf-c-fond-violet { background-color: var(--nf-palette-purple_background); }
-.nf-c-fond-rose   { background-color: var(--nf-palette-pink_background); }
-.nf-c-fond-rouge  { background-color: var(--nf-palette-red_background); }
+.nf-c-fond-gris.nf-c-fond-gris { background-color: var(--nf-palette-gray_background); }
+.nf-c-fond-brun.nf-c-fond-brun { background-color: var(--nf-palette-brown_background); }
+.nf-c-fond-orange.nf-c-fond-orange { background-color: var(--nf-palette-orange_background); }
+.nf-c-fond-jaune.nf-c-fond-jaune { background-color: var(--nf-palette-yellow_background); }
+.nf-c-fond-vert.nf-c-fond-vert { background-color: var(--nf-palette-green_background); }
+.nf-c-fond-bleu.nf-c-fond-bleu { background-color: var(--nf-palette-blue_background); }
+.nf-c-fond-violet.nf-c-fond-violet { background-color: var(--nf-palette-purple_background); }
+.nf-c-fond-rose.nf-c-fond-rose { background-color: var(--nf-palette-pink_background); }
+.nf-c-fond-rouge.nf-c-fond-rouge { background-color: var(--nf-palette-red_background); }
 
 /* ── Styles globaux (tâche 15) ─────────────────────────────────────
  * Les variables `--nf-h*` / `--nf-bloc-couleur` sont posées sur `body` par le plugin
  * (src/styles/variables.ts) et portent une clé de palette ; unset (ou « Par défaut »), la règle
- * retombe sur l'héritage du thème. Les sélecteurs sont délibérément à faible spécificité
- * (`:where()`, un seul élément) : une classe de marqueur %%couleur%% (tâche 13, une classe) et
- * les styles propres du thème priment sur la variable globale.
+ * retombe sur les variables de titre D'OBSIDIENNE (`--h1-color`, `--h1-weight`…) : le thème de
+ * l'utilisateur reste intact. Les sélecteurs sont exactement ceux de l'app.css d'Obsidian pour
+ * ces titres — même spécificité, feuille du plugin chargée après : la règle du plugin gagne
+ * l'égalité (relecture à froid T15, IMPORTANT 1 : une règle en :where() plus faible perdait la
+ * cascade et la fonctionnalité n'avait aucun effet). Les classes de marqueurs %%couleur%%
+ * (tâche 13) sont DOUBLÉES ci-dessus (`.nf-c-x.nf-c-x`, 0,2,0) : elles battent à la fois les
+ * règles de titres du plugin (0,1,0) et celles de l'app.css — un marqueur local prime toujours.
  */
-body :where(h1, .HyperMD-header-1) {
-	color: var(--nf-h1-couleur, inherit);
-	font-weight: var(--nf-h1-gras, inherit);
+h1, .markdown-rendered h1, .HyperMD-header-1, .HyperMD-list-line .cm-header-1 {
+	color: var(--nf-h1-couleur, var(--h1-color));
+	font-weight: var(--nf-h1-gras, var(--h1-weight));
 }
 
-body :where(h2, .HyperMD-header-2) {
-	color: var(--nf-h2-couleur, inherit);
-	font-weight: var(--nf-h2-gras, inherit);
+h2, .markdown-rendered h2, .HyperMD-header-2, .HyperMD-list-line .cm-header-2 {
+	color: var(--nf-h2-couleur, var(--h2-color));
+	font-weight: var(--nf-h2-gras, var(--h2-weight));
 }
 
-body :where(h3, .HyperMD-header-3) {
-	color: var(--nf-h3-couleur, inherit);
-	font-weight: var(--nf-h3-gras, inherit);
+h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
+	color: var(--nf-h3-couleur, var(--h3-color));
+	font-weight: var(--nf-h3-gras, var(--h3-weight));
 }
 
 /* Les blocs stylés sans couleur propre : la variable globale à la place des défauts du thème. */

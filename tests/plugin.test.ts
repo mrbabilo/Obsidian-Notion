@@ -159,8 +159,8 @@ describe("onglet de réglages", () => {
 		const onglet = enregistrementsDe(plugin).onglets[0];
 		expect(onglet).toBeDefined();
 		onglet?.display();
-		// Texte du caractère, 5 interrupteurs (dont modèles automatiques), 3 menus+3 cases de style,
-		// 1 menu de bloc, bouton d'ajout de règle.
+		// Texte, 5 interrupteurs, bouton d'ajout de règle, 3 menus + 3 cases de gras, 1 menu de bloc
+		// (tâche 15 ; la section des règles est rendue avant celle des styles).
 		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(14);
 		// Les clés de ces textes sont composées dynamiquement : le test de src/ ne les voit pas.
 		for (const cle of ["placeholderMenu", "poigneesActivees", "toolbarSelection", "panneauProprietesReplie", "modelesAutoActives"]) {

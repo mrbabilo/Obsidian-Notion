@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLASSES_COULEURS, type CléCouleur } from "../../src/couleurs/marqueur";
 import {
@@ -68,6 +69,39 @@ describe("versVariablesCss", () => {
 	});
 });
 
+describe("contrat CSS de styles.css (la cascade ne se teste pas en jsdom, elle se pince en texte)", () => {
+	const css = readFileSync("styles.css", "utf8");
+
+	it("vise les mêmes sélecteurs de titres qu'Obsidian avec repli sur SES variables (égalité → l'ordre des feuilles donne le plugin)", () => {
+		// L'app.css d'Obsidian règle h1/.markdown-rendered h1/.HyperMD-header-1 et les titres
+		// dans les listes ; une règle plus spécifique ou plus faible perd la cascade.
+		expect(css).toContain(".HyperMD-list-line .cm-header-1");
+		for (const [niveau, variable, defaut] of [
+			["h1", "--nf-h1-couleur", "--h1-color"],
+			["h2", "--nf-h2-couleur", "--h2-color"],
+			["h3", "--nf-h3-couleur", "--h3-color"],
+		] as const) {
+			expect(css, niveau).toContain(`var(${variable}, var(${defaut}))`);
+			expect(css, `${niveau} gras`).toContain(`var(--nf-${niveau}-gras, var(--h${niveau[1]}-weight))`);
+		}
+		// L'ancienne règle en :where() perdait contre l'app.css (spécificité 0,0,1) : ne plus la laisser.
+		expect(css).not.toContain(":where(h1");
+		expect(css).not.toContain(":where(h2");
+		expect(css).not.toContain(":where(h3");
+	});
+
+	it("double les classes de marqueurs de couleur : elles doivent battre les règles de titres du plugin ET de l'app.css", () => {
+		// Un titre global réglé (règle .HyperMD-header-1 du plugin, même spécificité que la classe
+		// posée après elle dans le fichier) écraserait le marqueur sans ce doublement.
+		expect(css).toContain(".nf-c-gray.nf-c-gray");
+		expect(css).toContain(".nf-c-fond-gris.nf-c-fond-gris");
+	});
+
+	it("n'utilise pas inherit en repli de titre (il retirerait la graisse du thème quand le style est vide)", () => {
+		expect(css).not.toContain("var(--nf-h1-gras, inherit)");
+	});
+});
+
 describe("stylesCorrigees", () => {
 	it("rend les défauts pour toute valeur qui n'est pas l'objet attendu", () => {
 		for (const valeur of [null, 5, "x", [], true]) {
@@ -94,6 +128,13 @@ describe("stylesCorrigees", () => {
 
 	it("ignore les clés étrangères et les niveaux inconnus", () => {
 		expect(stylesCorrigees({ h4: { couleur: "red" }, coucou: 1 })).toEqual(STYLES_GLOBAUX_DEFAUT);
+	});
+
+	it("ne garde qu'une couleur pour le bloc : pas de gras parasite sur StyleBloc", () => {
+		expect(stylesCorrigees({ bloc: { couleur: "blue", gras: true } })).toEqual({
+			...STYLES_GLOBAUX_DEFAUT,
+			bloc: { couleur: "blue" },
+		});
 	});
 });
 

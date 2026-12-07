@@ -32,7 +32,7 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"reglages.styles.h2.nom": "Titre 2",
 	"reglages.styles.h3.nom": "Titre 3",
 	"reglages.styles.bloc.nom": "Blocs stylés",
-	"reglages.styles.bloc.desc": "Couleur des blocs ```card, ```label et ```progress qui n'ont pas de couleur propre.",
+	"reglages.styles.bloc.desc": "Couleur du texte des blocs ```card, ```label et ```progress (la couleur propre d'un label teinte son fond, pas son texte).",
 	"modeles.gabaritIntrouvable": "Modèle automatique introuvable : « {cible} ». La nouvelle note reste vide.",
 	"modeles.templater": "Templater gère déjà des modèles sur les dossiers : {dossiers}. Pour éviter une double application, Notion Flow a désactivé ses règles automatiques sur ces dossiers.",
 	"modeles.echec": "Impossible d'appliquer le modèle automatique à « {note} ».",
