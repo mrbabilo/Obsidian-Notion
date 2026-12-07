@@ -556,6 +556,23 @@ export class Setting {
 		return this;
 	}
 
+	addDropdown(construire: (menu: MenuMock) => unknown): this {
+		const rappels: { rappel?: (v: never) => unknown } = {};
+		const menu: MenuMock = {
+			addOption: () => menu,
+			setValue: (valeur) => {
+				this.ajouter(valeur, rappels);
+				return menu;
+			},
+			onChange: (rappel) => {
+				rappels.rappel = rappel as (v: never) => unknown;
+				return menu;
+			},
+		};
+		construire(menu);
+		return this;
+	}
+
 	addToggle(construire: (interrupteur: InterrupteurMock) => unknown): this {
 		const rappels: { rappel?: (v: never) => unknown } = {};
 		const interrupteur: InterrupteurMock = {
@@ -613,4 +630,11 @@ export interface TexteMock {
 export interface InterrupteurMock {
 	setValue(valeur: boolean): InterrupteurMock;
 	onChange(rappel: (valeur: boolean) => unknown): InterrupteurMock;
+}
+
+/** Réplique minimale d'un menu déroulant (`DropdownComponent`, tâche 15). */
+export interface MenuMock {
+	addOption(valeur: string, affichage: string): MenuMock;
+	setValue(valeur: string): MenuMock;
+	onChange(rappel: (valeur: string) => unknown): MenuMock;
 }

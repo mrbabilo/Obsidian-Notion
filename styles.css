@@ -53,7 +53,7 @@
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	background-color: var(--background-primary);
-	color: var(--text-normal);
+	color: var(--nf-bloc-couleur, var(--text-normal));
 }
 
 .nf-card__image {
@@ -74,7 +74,7 @@
 	display: inline-block;
 	padding: 0 var(--size-4-2);
 	border-radius: var(--radius-s);
-	color: var(--text-normal);
+	color: var(--nf-bloc-couleur, var(--text-normal));
 	background-color: var(--background-modifier-border);
 	font-size: var(--font-ui-small);
 	line-height: 1.6;
@@ -111,7 +111,7 @@
 .nf-progress__remplissage {
 	height: 100%;
 	border-radius: 4px;
-	background-color: var(--interactive-accent);
+	background-color: var(--nf-bloc-couleur, var(--interactive-accent));
 }
 
 .nf-progress__valeur {
@@ -273,6 +273,30 @@ body.theme-dark {
 .nf-c-fond-violet { background-color: var(--nf-palette-purple_background); }
 .nf-c-fond-rose   { background-color: var(--nf-palette-pink_background); }
 .nf-c-fond-rouge  { background-color: var(--nf-palette-red_background); }
+
+/* ── Styles globaux (tâche 15) ─────────────────────────────────────
+ * Les variables `--nf-h*` / `--nf-bloc-couleur` sont posées sur `body` par le plugin
+ * (src/styles/variables.ts) et portent une clé de palette ; unset (ou « Par défaut »), la règle
+ * retombe sur l'héritage du thème. Les sélecteurs sont délibérément à faible spécificité
+ * (`:where()`, un seul élément) : une classe de marqueur %%couleur%% (tâche 13, une classe) et
+ * les styles propres du thème priment sur la variable globale.
+ */
+body :where(h1, .HyperMD-header-1) {
+	color: var(--nf-h1-couleur, inherit);
+	font-weight: var(--nf-h1-gras, inherit);
+}
+
+body :where(h2, .HyperMD-header-2) {
+	color: var(--nf-h2-couleur, inherit);
+	font-weight: var(--nf-h2-gras, inherit);
+}
+
+body :where(h3, .HyperMD-header-3) {
+	color: var(--nf-h3-couleur, inherit);
+	font-weight: var(--nf-h3-gras, inherit);
+}
+
+/* Les blocs stylés sans couleur propre : la variable globale à la place des défauts du thème. */
 
 /* Le marqueur masqué par la `Decoration.mark` de l'extension (relecture n° 2, B1) : le texte reste
  * dans le document, le span ne rend rien. Hors curseur seulement — l'extension ne pose pas la

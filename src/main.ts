@@ -3,6 +3,7 @@ import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
 import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
+import { appliquerStylesGlobaux, stylesCorrigees } from "./styles/variables";
 import { brancherModelesAuto, desactiverReglesTemplater, reglesCorrigees } from "./modeles/auto";
 import { creerExtensionPoignees } from "./poignees/extension";
 import { creerExtensionToolbar } from "./toolbar/extension";
@@ -24,6 +25,7 @@ export default class NotionFlowPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
+		appliquerStylesGlobaux(this.settings.stylesGlobaux);
 		this.addSettingTab(new NotionFlowSettingTab(this.app, this));
 		await this.brancherModeles();
 		this.chargementExtensions();
@@ -169,6 +171,8 @@ export default class NotionFlowPlugin extends Plugin {
 		// Règles de modèles assainies (data.json édité à la main) : une liste malformée ne casse rien.
 		this.settings.modelesAutoActives = this.settings.modelesAutoActives === true;
 		this.settings.modelesAuto = reglesCorrigees(this.settings.modelesAuto);
+		// Styles globaux assainis (tâche 15) : une couleur hors palette retombe sur l'héritage.
+		this.settings.stylesGlobaux = stylesCorrigees(this.settings.stylesGlobaux);
 	}
 
 	async saveSettings(): Promise<void> {

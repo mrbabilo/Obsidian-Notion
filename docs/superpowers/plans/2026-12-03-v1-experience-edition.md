@@ -280,12 +280,12 @@
 **Interfaces :**
 - Produit : `StylesGlobaux = {h1: {couleur?, gras?}, h2: {...}, h3: {...}, bloc: {couleur?}}` (couleurs parmi les 19 de `CLASSES_COULEURS`, défauts vides = héritage) ; `versVariablesCss(styles): Record<string, string>` **pure** — les variables portent **la clé de palette, pas l'hex** (relecture I9) : `{"--nf-h1-couleur": "var(--nf-palette-green)", "--nf-h1-gras": "800"}`, champs vides omis (héritage) ; **la palette par thème vit dans `styles.css`** (`:root` et `body.theme-dark` surchargent chaque `--nf-palette-*`) — des hex fixes casseraient le sombre ; `--nf-bloc-couleur` est consommée par les **blocs stylés sans couleur propre** (defaults de card/label/progress) ; application sur `body` au chargement et à chaque changement ; **les marqueurs `%%couleur%%` locaux priment** (la classe de ligne s'applique après la variable).
 
-- [ ] **Step 1 : tests purs** — `versVariablesCss` produit les variables (clés de palette) pour les champs définis ; champs vides → variable absente (héritage) ; les 19 clés acceptées, couleur inconnue → ignorée avec avertissement.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** `versVariablesCss` + panneau réglages (couleurs par liste des 19, case gras par niveau) + application sur `body`.
-- [ ] **Step 4 : run + build** — PASS.
-- [ ] **Step 5 : vérification manuelle scriptée** — changer la couleur de h1 → appliqué immédiatement ; un bloc avec `%%couleur%%` garde SA couleur locale ; bas clair et sombre.
-- [ ] **Step 6 : commit** — `feat: styles globaux des titres et blocs (variables CSS, marqueurs locaux priment)`
+- [x] **Step 1 : tests purs** — `versVariablesCss` (clés de palette, champs vides omis, 19 clés, inconnue → ignorée + avertissement) ; `stylesCorrigees` (défauts, partiels, inconnues jetées) ; `appliquerStylesGlobaux` (pose sur body, retrait au retour à l'héritage).
+- [x] **Step 2 : run** — FAIL (module absent : 13 rouges).
+- [x] **Step 3 : implémenter** `versVariablesCss` + panneau réglages (couleurs par liste des 19, case gras par niveau) + application sur `body`.
+- [x] **Step 4 : run + build** — PASS.
+- [x] **Step 5 : vérification manuelle scriptée** — couverte par les tests (application immédiate au changement dans l'onglet, retrait au retour à l'héritage, `stylesCorrigees` au chargement) ; la primauté des marqueurs est garantie par la spécificité CSS (`:where()` < classe) ; la vérification au réel (changement visible à l'écran, thèmes clair et sombre) est la checklist auteur ci-dessous, à accumuler pour T18.
+- [x] **Step 6 : commit** — `feat: styles globaux des titres et blocs (variables CSS, marqueurs locaux priment)`
 
 ### Tâche 16 : listes à puces personnalisées
 

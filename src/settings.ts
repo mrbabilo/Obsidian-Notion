@@ -1,6 +1,8 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import { t } from "./i18n";
 import { reglesCorrigees, type RegleModele } from "./modeles/auto";
+import { STYLES_GLOBAUX_DEFAUT, appliquerStylesGlobaux, type StyleBloc, type StyleTitre, type StylesGlobaux } from "./styles/variables";
+import { CLASSES_COULEURS, type CléCouleur } from "./couleurs/marqueur";
 import type NotionFlowPlugin from "./main";
 
 export interface NotionFlowSettings {
@@ -18,6 +20,8 @@ export interface NotionFlowSettings {
 	modelesAutoActives: boolean;
 	/** Règles « dossier → modèle » appliquées quand `modelesAutoActives` est vrai. */
 	modelesAuto: RegleModele[];
+	/** Styles globaux des titres et blocs (tâche 15) : couleur, graisse, héritage du thème par défaut. */
+	stylesGlobaux: StylesGlobaux;
 }
 
 export const DEFAULT_SETTINGS: NotionFlowSettings = {
@@ -28,6 +32,7 @@ export const DEFAULT_SETTINGS: NotionFlowSettings = {
 	panneauProprietesReplie: false,
 	modelesAutoActives: false,
 	modelesAuto: [],
+	stylesGlobaux: STYLES_GLOBAUX_DEFAUT,
 };
 
 /**
@@ -111,6 +116,7 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 		}
 
 		this.afficherReglesModeles();
+		this.afficherStylesGlobaux();
 	}
 
 	/**
@@ -161,6 +167,52 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 					this.plugin.settings.modelesAuto.push({ dossier: "", modele: "" });
 					this.display();
 				}),
+		);
+	}
+
+	/** Les niveaux de titre réglés dans l'onglet (une case de graisse chacun, pas pour les blocs). */
+	private static readonly TITRES_STYLE = ["h1", "h2", "h3"] as const;
+
+	/**
+	 * Les styles globaux (tâche 15) : un menu des 19 couleurs de la palette par niveau (« Par
+	 * défaut » = héritage du thème), et une case de graisse marquée par titre. Tout changement
+	 * applique immédiatement les variables sur `body` — la note sous les yeux change à la volée ;
+	 * les marqueurs `%%couleur%%` locaux gardent la priorité côté styles.css.
+	 */
+	private afficherStylesGlobaux(): void {
+		const { containerEl } = this;
+		new Setting(containerEl).setName(t("reglages.styles.titre")).setDesc(t("reglages.styles.desc")).setHeading();
+
+		const menuCouleur = (reglage: Setting, style: StyleTitre | StyleBloc): Setting =>
+			reglage.addDropdown((menu) => {
+				menu.addOption("", t("reglages.styles.couleurDefaut"));
+				for (const cle of Object.keys(CLASSES_COULEURS)) menu.addOption(cle, cle);
+				menu.setValue(style.couleur ?? "").onChange(async (valeur) => {
+					style.couleur = valeur as CléCouleur | "";
+					await this.plugin.saveSettings();
+					appliquerStylesGlobaux(this.plugin.settings.stylesGlobaux);
+				});
+			});
+
+		for (const niveau of NotionFlowSettingTab.TITRES_STYLE) {
+			const style = this.plugin.settings.stylesGlobaux[niveau];
+			menuCouleur(
+				new Setting(containerEl)
+					.setName(t(`reglages.styles.${niveau}.nom`))
+					.setDesc(t("reglages.styles.gras.desc")),
+				style,
+			).addToggle((interrupteur) =>
+				interrupteur.setValue(style.gras === true).onChange(async (valeur) => {
+					style.gras = valeur;
+					await this.plugin.saveSettings();
+					appliquerStylesGlobaux(this.plugin.settings.stylesGlobaux);
+				}),
+			);
+		}
+
+		menuCouleur(
+			new Setting(containerEl).setName(t("reglages.styles.bloc.nom")).setDesc(t("reglages.styles.bloc.desc")),
+			this.plugin.settings.stylesGlobaux.bloc,
 		);
 	}
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { EditorState } from "@codemirror/state";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, MarkdownPostProcessorContext, PluginManifest } from "obsidian";
 import NotionFlowPlugin from "../src/main";
 import { desactiverReglesTemplater } from "../src/modeles/auto";
@@ -35,6 +35,7 @@ describe("NotionFlowPlugin", () => {
 			panneauProprietesReplie: false,
 			modelesAutoActives: false,
 			modelesAuto: [],
+			stylesGlobaux: { h1: {}, h2: {}, h3: {}, bloc: {} },
 		});
 	});
 
@@ -158,8 +159,9 @@ describe("onglet de réglages", () => {
 		const onglet = enregistrementsDe(plugin).onglets[0];
 		expect(onglet).toBeDefined();
 		onglet?.display();
-		// Texte du caractère, 5 interrupteurs (dont modèles automatiques), bouton d'ajout de règle.
-		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(7);
+		// Texte du caractère, 5 interrupteurs (dont modèles automatiques), 3 menus+3 cases de style,
+		// 1 menu de bloc, bouton d'ajout de règle.
+		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(14);
 		// Les clés de ces textes sont composées dynamiquement : le test de src/ ne les voit pas.
 		for (const cle of ["placeholderMenu", "poigneesActivees", "toolbarSelection", "panneauProprietesReplie", "modelesAutoActives"]) {
 			for (const suffixe of ["nom", "desc"]) {
@@ -205,6 +207,65 @@ describe("onglet de réglages", () => {
 		expect(description).toContain("ni lettre");
 		expect(description).toContain("ni chiffre");
 		expect(description).toContain("espace");
+	});
+});
+
+describe("styles globaux (tâche 15)", () => {
+	/** Ordre des contrôles de l'onglet : texte, 5 interrupteurs, bouton d'ajout, puis les styles. */
+	function afficherOnglet(plugin: NotionFlowPlugin) {
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		return controlesReglages.get(onglet.containerEl)!;
+	}
+
+	afterEach(() => {
+		document.body.removeAttribute("style");
+	});
+
+	it("un changement de couleur s'enregistre et s'applique sur body", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const controles = afficherOnglet(plugin);
+		await controles[7]!.declencher("green"); // menu de couleur du titre 1
+		expect(plugin.settings.stylesGlobaux.h1.couleur).toBe("green");
+		expect(document.body.style.getPropertyValue("--nf-h1-couleur")).toBe("var(--nf-palette-green)");
+		expect(await plugin.loadData()).toMatchObject({ stylesGlobaux: { h1: { couleur: "green" } } });
+	});
+
+	it("la case de gras pose la variable de graisse ; le bloc pose la variable de bloc", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const controles = afficherOnglet(plugin);
+		await controles[8]!.declencher(true); // case de gras du titre 1
+		await controles[13]!.declencher("red_background"); // menu de couleur des blocs
+		expect(plugin.settings.stylesGlobaux.h1.gras).toBe(true);
+		expect(document.body.style.getPropertyValue("--nf-h1-gras")).toBe("800");
+		expect(document.body.style.getPropertyValue("--nf-bloc-couleur")).toBe("var(--nf-palette-red_background)");
+	});
+
+	it("« Par défaut » retire la variable (héritage du thème, pas l'ancienne valeur)", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const controles = afficherOnglet(plugin);
+		await controles[7]!.declencher("green");
+		await controles[7]!.declencher("");
+		expect(document.body.style.getPropertyValue("--nf-h1-couleur")).toBe("");
+	});
+
+	it("des styles corrompus dans data.json retombent sur l'héritage au chargement", async () => {
+		const plugin = creerPlugin();
+		await plugin.saveData({
+			stylesGlobaux: { h1: { couleur: "turquoise", gras: "oui" }, h2: { couleur: "pink", gras: true } },
+		});
+		await plugin.onload();
+		expect(plugin.settings.stylesGlobaux).toEqual({ h1: {}, h2: { couleur: "pink", gras: true }, h3: {}, bloc: {} });
+	});
+
+	it("au chargement, les styles réglés sont appliqués sur body", async () => {
+		const plugin = creerPlugin();
+		await plugin.saveData({ stylesGlobaux: { h1: {}, h2: {}, h3: {}, bloc: { couleur: "blue" } } });
+		await plugin.onload();
+		expect(document.body.style.getPropertyValue("--nf-bloc-couleur")).toBe("var(--nf-palette-blue)");
 	});
 });
 
@@ -419,8 +480,9 @@ describe("modèles automatiques par dossier (tâche 14)", () => {
 
 		onglet.display();
 		const reRendus = controlesReglages.get(onglet.containerEl)!;
-		// Texte, 5 interrupteurs, 2 textes de la règle, bouton supprimer, bouton ajouter.
-		expect(reRendus).toHaveLength(10);
+		// Texte, 5 interrupteurs, 2 textes de la règle, bouton supprimer, bouton ajouter, 7 contrôles
+		// de styles (tâche 15 : 3 menus + 3 cases de gras + 1 menu de bloc).
+		expect(reRendus).toHaveLength(17);
 		await reRendus[6]!.declencher("02 Notes");
 		await reRendus[7]!.declencher("Modèles/Note.md");
 		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "02 Notes", modele: "Modèles/Note.md" }]);
