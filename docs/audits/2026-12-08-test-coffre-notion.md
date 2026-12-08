@@ -35,15 +35,20 @@ une commande d'Obsidian (observé : `==🔵==` inséré) tandis que notre popove
 elle se rouvre à la frappe suivante (vérifié en instrumentant `close()`, qui était appelé sur un
 `suggest` vide). L'API interne ne permet pas de la tenir fermée.
 
-**Correctif retenu.** Notion Flow désactive le module principal « Commandes slash » à son chargement
-et le réactive à son déchargement ; une notice explique le remplacement. Si le module était déjà
-désactivé, rien n'est touché (aucune réactivation intempestive). Détail : `src/compat/menu-natif.ts`,
-section « Compatibilité » du README.
+**Correctif retenu.** Tant que le menu de Notion Flow s'ouvre sur « / » (son déclencheur par
+défaut), Notion Flow désactive le module principal « Commandes slash » et le réactive à son
+déchargement (ou quand le réglage choisit un autre caractère) ; une notice explique le
+remplacement. Si le module était déjà désactivé, rien n'est touché (aucune réactivation
+intempestive). Détail : `src/compat/menu-natif.ts`, section « Compatibilité » du README. Le
+correctif est publié dans la **v0.1.1** (le tag `v0.1.1` a été déplacé sur les commits issus de la
+relecture à froid, assets de la release écrasés et hash vérifié).
 
 **Validation réelle après correctif.** Module à `false` au chargement ; « / » n'ouvre que notre menu
 (`.suggestion-container` : aucun élément) ; ↓↓ donne Titre 1 → Titre 2 ; « /bout » sélectionne
 « Bouton », Entrée insère la fence `button` complète ; Échap ferme le menu sans rien insérer ;
-désactiver Notion Flow réactive le module (`true`), le réactiver le redésactive (`false`).
+désactiver Notion Flow réactive le module (`true`), le réactiver le redésactive (`false`). Avec la
+v0.1.1 rechargée : changer le déclencheur en « ! » rend le module (`true`), revenir à « / » le
+recoupe (`false`) ; menu complet (« / », ↓↓, Entrée) toujours opérationnel, aucune erreur console.
 
 ## Stabilité de la suite
 
@@ -55,5 +60,6 @@ machine chargée : seuil porté à 50 ms, sans changement de comportement mesur�
 
 - Vérification visuelle des thèmes clair et sombre (contrastes des couleurs de bloc et des badges).
 - Checklists T3–T18 de `.remember/remember.md` §5 (jugement visuel, non scriptable).
-- Nettoyage des notes de test du coffre, après accord : « Notion Flow — test », « Sans
-  frontmatter », « Menu test », « Menu test 2 », « Kanban test » et l'image de test.
+
+Les notes de test listées ci-dessus et l'image `test.png` ont été supprimées du coffre le 2026-12-09
+(accord de l'auteur) ; la note jetable finale est passée par la corbeille d'Obsidian.
