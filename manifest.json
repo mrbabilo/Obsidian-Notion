@@ -1,7 +1,7 @@
 {
 	"id": "obsidian-notion",
 	"name": "Notion Flow",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"minAppVersion": "1.9.0",
 	"description": "Édition fluide façon Notion : menu slash, poignées de blocs, blocs stylés.",
 	"author": "David Baudoin",
