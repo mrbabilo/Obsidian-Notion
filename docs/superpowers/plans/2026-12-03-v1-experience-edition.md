@@ -295,11 +295,11 @@
 - Consomme : pattern de marqueur éprouvé en tâche 13 (`%%…%%`).
 - Produit : `lireStyleListe(ligne: string): {style: string | null, ligneNette: string}` **pure** — marqueur `%%puces: ✦%%` (emoji/caractère) ou `%%puces: nom-de-preset%%` sur la **première ligne de la liste** ; `PRESETS_PUCES` (étoile ✦, flèche ▸, chevron ›, carré ▪, cercle ○) ; **`plageListe(noeud: NoeudSyntaxe, ligneMarquee: number): {de: number, à: number} | null`** **pure sur arbres fabriqués** (modèle `blocAtomique`, T9 — relecture I7) ; extension CM6 : classe `nf-liste--{style}` posée sur les lignes de la plage (`LineDecoration` de classe — valide ici) et **marqueur masqué par `Decoration.mark` comme en T13** (jamais LineDecoration pour masquer) ; postprocessor lecture (`src/listes/postprocess.ts` — relecture m5) : classe posée sur l'élément `ul`/`ol` ; `styles.css` : `list-style-type: "✦ "` en CSS pur + couleur de puce.
 
-- [ ] **Step 1 : tests purs** — extraction du style ; ligne sans marqueur → `null` ; preset nommé → caractère ; marqueur sur une ligne de liste **non première** → ignoré ; **`plageListe`** : liste simple, **sous-listes incluses dans la plage**, **arrêt au paragraphe** (liste suivante non héritée), liste en fin de document.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** marqueur + `plageListe` + decorations + postprocessor (`src/listes/postprocess.ts`) + styles.
-- [ ] **Step 4 : run + build + vérification manuelle scriptée** — liste à ✦ et liste à 🌟 dans la même note ; sous-listes conservent le style parent.
-- [ ] **Step 5 : commit** — `feat: listes à puces personnalisées (icônes, presets, couleurs)`
+- [x] **Step 1 : tests purs** — extraction du style ; ligne sans marqueur → `null` ; preset nommé → caractère ; marqueur sur une ligne de liste **non première** → ignoré ; **`plageListe`** : liste simple, **sous-listes incluses dans la plage**, **arrêt au paragraphe** (liste suivante non héritée), liste en fin de document.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** marqueur + `plageListe` + decorations + postprocessor (`src/listes/postprocess.ts`) + styles.
+- [x] **Step 4 : run + build + vérification manuelle scriptée** — liste à ✦ et liste à 🌟 dans la même note ; sous-listes conservent le style parent. *(vérification au réel → checklist auteur T18)*
+- [x] **Step 5 : commit** — `feat: listes à puces personnalisées (icônes, presets, couleurs)`
 
 ### Tâche 17 : bibliothèque d'images (bandeaux et illustrations)
 
