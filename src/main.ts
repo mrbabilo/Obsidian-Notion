@@ -12,6 +12,7 @@ import { creerPostProcesseurCouleurs } from "./couleurs/postprocess";
 import { creerExtensionListes } from "./listes/extension";
 import { creerPostProcesseurPuces } from "./listes/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
+import { desactiverMenuNatif, reactiverMenuNatif } from "./compat/menu-natif";
 import { appliquerPanneauProprietes } from "./panneau";
 import { definirBanniereNoteActive, insererIllustration, ModalBibliotheque, type ModeBibliotheque } from "./bibliotheque/picker";
 import type { ImageInfo } from "./bibliotheque/index";
@@ -19,6 +20,9 @@ import type { Extension } from "@codemirror/state";
 
 export default class NotionFlowPlugin extends Plugin {
 	settings: NotionFlowSettings = { ...DEFAULT_SETTINGS };
+
+	/** Vrai si le module natif « Commandes slash » était actif et que c'est nous qui l'avons désactivé. */
+	private menuNatifDesactive = false;
 
 	/**
 	 * Extensions d'éditeur, dans **le tableau** passé à `registerEditorExtension` : Obsidian lit ce
@@ -30,12 +34,36 @@ export default class NotionFlowPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
+		// Avant tout : deux menus qui s'ouvrent sur « / » se disputent le clavier (voir `reglerMenuNatif`).
+		this.reglerMenuNatif();
 		appliquerStylesGlobaux(this.settings.stylesGlobaux);
 		appliquerPanneauProprietes(this.settings.panneauProprietesReplie);
 		this.addSettingTab(new NotionFlowSettingTab(this.app, this));
 		await this.brancherModeles();
 		this.enregistrerCommandes();
 		this.chargementExtensions();
+	}
+
+	/** Le module natif ne doit pas rester désactivé si Notion Flow est déchargé. */
+	onunload(): void {
+		if (!this.menuNatifDesactive) return;
+		reactiverMenuNatif(this.app);
+		this.menuNatifDesactive = false;
+	}
+
+	/**
+	 * Coexistence avec le module principal « Commandes slash » d'Obsidian, activé par défaut.
+	 *
+	 * Les deux menus s'ouvrent sur « / » ; la suggestion d'Obsidian installe une portée de touches
+	 * qui capte Entrée, les flèches et Échap avant CodeMirror (constaté sur un coffre réel le
+	 * 2026-12-08 : notre popover restait affichée mais Entrée exécutait une commande d'Obsidian).
+	 * La refermer à chaque frappe ne tient pas — elle se rouvre — d'où la désactivation du module
+	 * pendant que Notion Flow tient le menu. Une notice le dit, et il est réactivé au déchargement.
+	 */
+	private reglerMenuNatif(): void {
+		if (!desactiverMenuNatif(this.app)) return;
+		this.menuNatifDesactive = true;
+		new Notice(t("compat.menuNatif.desactive"), 12000);
 	}
 
 	/**

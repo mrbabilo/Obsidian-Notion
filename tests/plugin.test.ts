@@ -553,3 +553,48 @@ describe("modèles automatiques par dossier (tâche 14)", () => {
 		expect(plugin.settings.modelesAuto).toEqual([]);
 	});
 });
+
+describe("coexistence avec le menu slash natif d'Obsidian", () => {
+	/** Un module principal factice, avec son état. */
+	function moduleNatif(actif: boolean) {
+		const module = {
+			enabled: actif,
+			disable: vi.fn(() => {
+				module.enabled = false;
+			}),
+			enable: vi.fn(() => {
+				module.enabled = true;
+			}),
+		};
+		return module;
+	}
+
+	function appAvecMenuNatif(module: ReturnType<typeof moduleNatif>): App {
+		const app = creerApp();
+		(app as unknown as { internalPlugins: unknown }).internalPlugins = { plugins: { "slash-command": module } };
+		return app;
+	}
+
+	beforeEach(() => viderNotices());
+
+	it("désactive le module natif au chargement (deux menus sur « / » se disputeraient le clavier) et le réactive au déchargement", async () => {
+		const module = moduleNatif(true);
+		const plugin = new NotionFlowPlugin(appAvecMenuNatif(module), manifeste);
+		await plugin.onload();
+		expect(module.enabled).toBe(false);
+		expect(messagesNotices()).toEqual([t("compat.menuNatif.desactive")]);
+		plugin.onunload();
+		expect(module.enabled).toBe(true);
+	});
+
+	it("ne touche pas à un module natif déjà désactivé, et ne le réactive pas au déchargement", async () => {
+		const module = moduleNatif(false);
+		const plugin = new NotionFlowPlugin(appAvecMenuNatif(module), manifeste);
+		await plugin.onload();
+		expect(module.disable).not.toHaveBeenCalled();
+		expect(messagesNotices()).toEqual([]);
+		plugin.onunload();
+		expect(module.enable).not.toHaveBeenCalled();
+		expect(module.enabled).toBe(false);
+	});
+});

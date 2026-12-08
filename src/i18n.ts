@@ -36,6 +36,7 @@ const CHAINES: Readonly<Record<string, string>> = {
 	"modeles.gabaritIntrouvable": "Modèle automatique introuvable : « {cible} ». La nouvelle note reste vide.",
 	"modeles.templater": "Templater gère déjà des modèles sur les dossiers : {dossiers}. Pour éviter une double application, Notion Flow a désactivé ses règles automatiques sur ces dossiers.",
 	"modeles.echec": "Impossible d'appliquer le modèle automatique à « {note} ».",
+	"compat.menuNatif.desactive": "Notion Flow remplace le menu slash d'Obsidian : le module « Commandes slash » a été désactivé. Il sera réactivé quand Notion Flow sera désactivé.",
 	"bloc.progress.vide": "Aucune valeur",
 	"bloc.progress.libelle": "Progression de « {propriete} »",
 	"bloc.rating.vide": "Pas de note",
