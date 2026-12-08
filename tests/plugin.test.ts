@@ -13,6 +13,7 @@ import { FACET_REGLAGES, type ReglagesMenuSlash } from "../src/slash/extension";
 import { FACET_POIGNEES, type ReglagesPoignees } from "../src/poignees/extension";
 import { FACET_TOOLBAR, type ReglagesToolbar } from "../src/toolbar/extension";
 import { controlesReglages, creerApp, enregistrementsDe, Events, messagesNotices, viderNotices } from "./mocks/obsidian";
+import { MODULE_MENU_NATIF } from "../src/compat/menu-natif";
 
 // Même comportement que le vrai `rendreBloc`, mais observable : un gestionnaire neutralisé ne doit pas l'appeler.
 vi.mock("../src/blocs/rendu", async (importOriginal) => {
@@ -571,7 +572,7 @@ describe("coexistence avec le menu slash natif d'Obsidian", () => {
 
 	function appAvecMenuNatif(module: ReturnType<typeof moduleNatif>): App {
 		const app = creerApp();
-		(app as unknown as { internalPlugins: unknown }).internalPlugins = { plugins: { "slash-command": module } };
+		(app as unknown as { internalPlugins: unknown }).internalPlugins = { plugins: { [MODULE_MENU_NATIF]: module } };
 		return app;
 	}
 
@@ -596,5 +597,41 @@ describe("coexistence avec le menu slash natif d'Obsidian", () => {
 		plugin.onunload();
 		expect(module.enable).not.toHaveBeenCalled();
 		expect(module.enabled).toBe(false);
+	});
+
+	it("le conflit n'existe que sur « / » : un autre caractère de déclencheur laisse le module natif tranquille", async () => {
+		const module = moduleNatif(true);
+		const plugin = new NotionFlowPlugin(appAvecMenuNatif(module), manifeste);
+		await plugin.saveData({ caractereMenu: "!" });
+		await plugin.onload();
+		expect(module.enabled).toBe(true);
+		expect(module.disable).not.toHaveBeenCalled();
+		expect(messagesNotices()).toEqual([]);
+	});
+
+	it("changer le caractère à chaud suit : « / » coupe le module natif, un autre caractère le rend", async () => {
+		const module = moduleNatif(true);
+		const plugin = new NotionFlowPlugin(appAvecMenuNatif(module), manifeste);
+		await plugin.onload();
+		expect(module.enabled).toBe(false);
+
+		plugin.settings.caractereMenu = "!";
+		plugin.reconfigurerMenuSlash();
+		expect(module.enabled).toBe(true);
+
+		plugin.settings.caractereMenu = "/";
+		plugin.reconfigurerMenuSlash();
+		expect(module.enabled).toBe(false);
+	});
+
+	it("si la réactivation échoue au déchargement, une notice le dit", async () => {
+		const module = moduleNatif(true);
+		delete (module as { enable?: unknown }).enable; // le module natif sans API publique : échec.
+		const plugin = new NotionFlowPlugin(appAvecMenuNatif(module), manifeste);
+		await plugin.onload();
+		viderNotices();
+		plugin.onunload();
+		expect(module.enabled).toBe(false);
+		expect(messagesNotices()).toEqual([t("compat.menuNatif.reactivationEchouee")]);
 	});
 });

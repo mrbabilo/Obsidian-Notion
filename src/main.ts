@@ -34,8 +34,8 @@ export default class NotionFlowPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
-		// Avant tout : deux menus qui s'ouvrent sur « / » se disputent le clavier (voir `reglerMenuNatif`).
-		this.reglerMenuNatif();
+		// Avant tout : deux menus qui s'ouvrent sur « / » se disputent le clavier (voir `appliquerMenuNatif`).
+		this.appliquerMenuNatif();
 		appliquerStylesGlobaux(this.settings.stylesGlobaux);
 		appliquerPanneauProprietes(this.settings.panneauProprietesReplie);
 		this.addSettingTab(new NotionFlowSettingTab(this.app, this));
@@ -46,24 +46,36 @@ export default class NotionFlowPlugin extends Plugin {
 
 	/** Le module natif ne doit pas rester désactivé si Notion Flow est déchargé. */
 	onunload(): void {
-		if (!this.menuNatifDesactive) return;
-		reactiverMenuNatif(this.app);
-		this.menuNatifDesactive = false;
+		this.rendreMenuNatif();
 	}
 
 	/**
 	 * Coexistence avec le module principal « Commandes slash » d'Obsidian, activé par défaut.
 	 *
-	 * Les deux menus s'ouvrent sur « / » ; la suggestion d'Obsidian installe une portée de touches
-	 * qui capte Entrée, les flèches et Échap avant CodeMirror (constaté sur un coffre réel le
-	 * 2026-12-08 : notre popover restait affichée mais Entrée exécutait une commande d'Obsidian).
-	 * La refermer à chaque frappe ne tient pas — elle se rouvre — d'où la désactivation du module
-	 * pendant que Notion Flow tient le menu. Une notice le dit, et il est réactivé au déchargement.
+	 * Le conflit n'existe que si le menu de Notion Flow s'ouvre sur « / » (son déclencheur par
+	 * défaut) : les deux menus apparaissent alors au même caret et la suggestion d'Obsidian installe
+	 * une portée de touches qui capte Entrée, les flèches et Échap avant CodeMirror (constaté sur un
+	 * coffre réel le 2026-12-08 : notre popover restait affichée mais Entrée exécutait une commande
+	 * d'Obsidian). La refermer à chaque frappe ne tient pas — elle se rouvre — d'où la désactivation
+	 * du module tant que notre menu tient « / ». Une notice le dit, et le module est rendu au
+	 * déchargement (ou quand le réglage choisit un autre caractère).
 	 */
-	private reglerMenuNatif(): void {
-		if (!desactiverMenuNatif(this.app)) return;
-		this.menuNatifDesactive = true;
-		new Notice(t("compat.menuNatif.desactive"), 12000);
+	private appliquerMenuNatif(): void {
+		if (this.settings.caractereMenu !== "/") {
+			this.rendreMenuNatif();
+			return;
+		}
+		if (desactiverMenuNatif(this.app)) {
+			this.menuNatifDesactive = true;
+			new Notice(t("compat.menuNatif.desactive"), 12000);
+		}
+	}
+
+	/** Rend le module natif **seulement** si c'est nous qui l'avions désactivé ; l'échec se dit. */
+	private rendreMenuNatif(): void {
+		if (!this.menuNatifDesactive) return;
+		this.menuNatifDesactive = false;
+		if (!reactiverMenuNatif(this.app)) new Notice(t("compat.menuNatif.reactivationEchouee"), 12000);
 	}
 
 	/**
@@ -114,6 +126,8 @@ export default class NotionFlowPlugin extends Plugin {
 
 	/** Un réglage du menu change : le menu et les poignées (qui lisent son déclencheur) sont recréés. */
 	reconfigurerMenuSlash(): void {
+		// Le déclencheur a pu changer : la coexistence avec le module natif suit (voir `appliquerMenuNatif`).
+		this.appliquerMenuNatif();
 		this.reconfigurerEditeur();
 	}
 
