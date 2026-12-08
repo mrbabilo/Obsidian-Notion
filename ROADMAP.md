@@ -8,7 +8,7 @@
 - Design validé + relecture critique intégrée : [docs/superpowers/specs/2026-12-03-obsidian-notion-design.md](docs/superpowers/specs/2026-12-03-obsidian-notion-design.md)
 - Plan d'implémentation (18 tâches, TDD) : [docs/superpowers/plans/2026-12-03-v1-experience-edition.md](docs/superpowers/plans/2026-12-03-v1-experience-edition.md)
 - Études terminées : [docs/audits/](docs/audits/) — AFFiNE, AppFlowy, UI Notion connectée, inventaire des 32 blocs, API bases de données
-- **Prochaine étape : choisir le mode d'exécution (subagent-driven ou native) et lancer la tâche 1**
+- **Prochaine étape : T17 bibliothèque d'images, puis T18 (16 des 18 tâches terminées en TDD + relectures à froid, toutes poussées)**
 
 ## À venir
 
