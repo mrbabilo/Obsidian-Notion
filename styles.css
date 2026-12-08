@@ -277,11 +277,22 @@ body.theme-dark {
 /* ── Listes à puces personnalisées (tâche 16) ──────────────────────
  * La variable `--nf-puce` porte le caractère de puce (quoté, avec son espace) : définie en CSS
  * pur par les presets, posée en attribut `style` de la ligne ou de l'élément pour un caractère
- * direct (`nf-liste--perso`, extension CM6 et post-processeur). En lecture, la règle
- * `list-style-type` s'applique aux `li` de la liste ; en live preview, la puce d'Obsidian est le
- * `::after` du span `.list-bullet` injecté dans la ligne CM (sélecteur vérifié dans l'app.css
- * installé, leçon T15 : jamais deviner l'hôte) — son contenu passe à `var(--nf-puce)` et sa
- * couleur suit la variable de thème `--list-marker-color`, comme en lecture (`::marker`).
+ * direct (`nf-liste--perso`, extension CM6 et post-processeur).
+ *
+ * ── Lecture ── La règle `list-style-type` se pose sur le `ul`/`ol` de tête (classe du
+ * post-processeur) et descend par héritage — l'hôte la déclare toutefois en DIRECT sur les
+ * sous-listes (`ul ul{list-style-type:disc}`, app.css installé) : toute déclaration directe bat
+ * une valeur héritée, d'où la règle descendante ci-dessous. Surtout, l'hôte pose `has-list-bullet`
+ * (`list-style-type: "\200b"`, spécificité (0,2,1) qui bat la nôtre) et dessine la puce par le
+ * `::after` du span `.list-bullet` de chaque `li` (relecture T16, I1 : sans cette route, la
+ * lecture reste au point du thème quel que soit le marqueur) — la règle `.markdown-rendered`
+ * ci-dessous restyle ce span, liste de tête comme sous-listes (le span vit dans les `li`
+ * descendants du conteneur classé), en égalité ou mieux contre `(0,1,1)`, et la feuille du plugin
+ * est chargée après celle de l'hôte (leçon T15 : jamais deviner l'hôte, sélecteurs vérifiés dans
+ * l'app.css installé).
+ *
+ * ── Live preview ── la puce d'Obsidian est le même span `.list-bullet`, injecté dans la ligne CM
+ * ; la couleur de puce suit la variable de thème `--list-marker-color` sur les deux routes.
  */
 .nf-liste--etoile { --nf-puce: "✦ "; }
 .nf-liste--fleche { --nf-puce: "▸ "; }
@@ -304,6 +315,16 @@ ol.nf-liste--perso {
 	list-style-type: var(--nf-puce);
 }
 
+/* Les sous-listes : la classe ne se pose que sur l'élément de section, l'hôte déclare le style des
+ * sous-listes en direct — la règle descendante le bat, `--nf-puce` hérite du conteneur classé. */
+ul[class*="nf-liste--"] ul,
+ul[class*="nf-liste--"] ol,
+ol[class*="nf-liste--"] ul,
+ol[class*="nf-liste--"] ol {
+	list-style-type: var(--nf-puce);
+}
+
+.markdown-rendered [class*="nf-liste--"] .list-bullet:after,
 .markdown-source-view.mod-cm6 .cm-line[class*="nf-liste--"] .list-bullet:after {
 	content: var(--nf-puce);
 	background: none;

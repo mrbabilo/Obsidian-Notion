@@ -80,6 +80,13 @@ describe("lireStyleListe", () => {
 		});
 	});
 
+	it("accepte un emoji à séquence ZWJ (moins de 8 points de code, sans lettre ni blanc)", () => {
+		// 👨‍👩‍👧‍👦 = 7 points de code (3 emojis + 2 U+200D + sélecteurs) : la garde le laisse passer.
+		const famille = "👨‍👩‍👧‍👦";
+		expect([...famille].length).toBe(7);
+		expect(lireStyleListe(`Une liste %%puces: ${famille}%%`)).toEqual({ style: famille, ligneNette: "Une liste" });
+	});
+
 	it("le marqueur doit être en fin de ligne : au milieu, ce n'en est pas un", () => {
 		expect(lireStyleListe("Texte %%puces: ✦%% et la suite")).toEqual({
 			style: null,

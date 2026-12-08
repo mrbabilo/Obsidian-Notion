@@ -36,7 +36,10 @@ function estClasseListe(classe: string): boolean {
  * `nf-liste--*` précédentes sont retirées avant la pose (une section re-rendue ne cumule pas), une
  * section sans marqueur **première ligne** sort **inchangée**, jamais d'exception. La classe ne se
  * pose que sur un `ul`/`ol` (refus par défaut ailleurs : un marqueur dans un paragraphe ne décore
- * rien).
+ * rien). Le nettoyage ne couvre que le chemin où un style est posé : si le marqueur est **retiré**
+ * du texte entre deux rendus, c'est le re-rendu d'Obsidian — qui reconstruit l'élément — qui fait
+ * disparaître la classe, comme pour les couleurs (T13) ; ce module ne nettoie pas un élément sans
+ * marqueur.
  */
 export function appliquerPucesLecture(el: HTMLElement, texteSection: string): HTMLElement {
 	const balise = el.tagName.toUpperCase();

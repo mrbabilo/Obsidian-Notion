@@ -24,6 +24,12 @@
  * classe CSS : `nf-liste--{preset}` pour un preset, `nf-liste--perso` pour un caractère direct —
  * dans ce cas le caractère voyage en variable CSS `--nf-puce` (pose par l'extension et le
  * post-processeur, jamais interpolé dans une règle : valeur quotée, aucun échappement possible).
+ *
+ * ── Une liste dans une citation (callout) ────────────────────────────────────────────────────────
+ * Divergence assumée entre les deux routes (relecture T16, M2) : en live preview, `blocAtomique`
+ * (T9) rend le **bloc citation** de premier niveau entier — la classe couvre toutes les lignes du
+ * quote, même une autre liste du même quote (cohérent avec `%%couleur%%`, T13) ; en lecture,
+ * l'élément de section est le `blockquote` (hors `ul`/`ol`) : le post-processeur ne pose rien.
  */
 
 /** Les presets nommés du design (§ « listes à puces personnalisées ») : clé → caractère de puce. */

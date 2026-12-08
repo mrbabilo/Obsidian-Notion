@@ -66,6 +66,14 @@ describe("extension des listes — refus par défaut", () => {
 		expect(vue.dom.querySelector(".nf-marqueur-masque")).toBeNull();
 	});
 
+	it("une liste dans une citation colore le bloc citation entier en live preview (divergence assumée avec la lecture)", () => {
+		// blocAtomique (T9) rend le bloc citation de premier niveau entier : la classe couvre toutes les
+		// lignes du quote. En lecture, l'élément de section est le blockquote (hors ul/ol) : rien —
+		// même divergence que les couleurs de bloc (T13), documentée dans l'en-tête de marqueur.ts.
+		const vue = creerEditeur("> - a %%puces: ✦%%\n> - b\n\nPara", { extensions: creerExtensionListes() });
+		expect(vue.dom.querySelectorAll(".nf-liste--etoile").length).toBe(2);
+	});
+
 	it("une liste sans marqueur n'est pas décorée", () => {
 		const vue = creerEditeur("- a\n- b", { extensions: creerExtensionListes() });
 		expect(vue.dom.querySelectorAll("[class*='nf-liste--']").length).toBe(0);

@@ -30,6 +30,23 @@ describe("contrat CSS des puces personnalisées", () => {
 		expect(CSS).toContain("list-style-type: var(--nf-puce)");
 	});
 
+	it("en lecture, la puce passe par le span .list-bullet posé par l'hôte (has-list-bullet rend list-style-type muet)", () => {
+		// L'hôte pose `has-list-bullet` (list-style-type: "\200b") sur CHAQUE ul rendu et dessine la puce
+		// par le ::after du span .list-bullet (app.css installé) : sans cette règle, la lecture reste au
+		// point du thème, quel que soit le marqueur (relecture T16, I1). Spécificité (0,3,1) > (0,1,1).
+		expect(CSS).toContain('.markdown-rendered [class*="nf-liste--"] .list-bullet:after');
+	});
+
+	it("les sous-listes reçoivent le style parent (déclaration directe de l'hôte battue par une règle descendante)", () => {
+		// La classe ne se pose que sur le ul/ol de tête ; l'hôte déclare `ul ul{list-style-type:disc}`
+		// en direct sur les sous-listes, qui bat toute valeur héritée (relecture T16, I2).
+		for (const parent of ["ul", "ol"]) {
+			for (const enfant of ["ul", "ol"]) {
+				expect(CSS, `${parent} classé → ${enfant}`).toContain(`${parent}[class*="nf-liste--"] ${enfant}`);
+			}
+		}
+	});
+
 	it("la puce du live preview passe par le ::after de .list-bullet, sélecteur de l'app.css d'Obsidian (leçon T15)", () => {
 		// Le span .list-bullet est injecté dans la ligne CM ; sans cette règle, la puce reste le point du thème.
 		expect(CSS).toContain('.markdown-source-view.mod-cm6 .cm-line[class*="nf-liste--"] .list-bullet:after');
