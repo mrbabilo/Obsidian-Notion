@@ -55,13 +55,16 @@ export function caractereMenuCorrige(valeur: unknown): string {
 }
 
 /**
- * Le dossier de bibliothèque à conserver : une chaîne, débarrassée de ses slashes finaux (« B/ »
- * vaut « B ») ; vide = tout le coffre. Toute autre valeur (data.json édité à la main) retombe sur
- * le défaut — un réglage cassé ne doit pas vider la bibliothèque.
+ * Le dossier de bibliothèque à conserver : une chaîne, débarrassée de ses espaces aux bords et de
+ * ses slashes finaux (« B/ » et « Biblio␣ » valent « Biblio » — un espace final qui matcherait
+ * rien, en silence) ; vide = tout le coffre. Toute autre valeur (data.json édité à la main) retombe
+ * sur le défaut — un réglage cassé ne doit pas vider la bibliothèque.
  */
 export function dossierBibliothequeCorrige(valeur: unknown): string {
 	if (typeof valeur !== "string") return DEFAULT_SETTINGS.dossierBibliotheque;
-	return valeur.replace(/\/+$/, "");
+	// Slashes d'abord (« Biblio / » → « Biblio␣ »), espaces ensuite — un slash final suivi d'espaces
+	// ne doit pas laisser d'espace traînant.
+	return valeur.replace(/\/+$/, "").trim();
 }
 
 /** Clés booléennes des réglages, pour construire l'onglet sans répétition. */
@@ -133,7 +136,8 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 			.setDesc(t("reglages.dossierBibliotheque.desc"))
 			.addText((texte) =>
 				texte.setValue(this.plugin.settings.dossierBibliotheque).onChange(async (valeur) => {
-					this.plugin.settings.dossierBibliotheque = valeur.replace(/\/+$/, "");
+					// Une seule normalisation, celle du chargement (trim + slashes finaux).
+					this.plugin.settings.dossierBibliotheque = dossierBibliothequeCorrige(valeur);
 					await this.plugin.saveSettings();
 				}),
 			);

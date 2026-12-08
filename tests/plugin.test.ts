@@ -221,6 +221,21 @@ describe("onglet de réglages", () => {
 		expect(description).toContain("ni chiffre");
 		expect(description).toContain("espace");
 	});
+
+	it("le dossier de bibliothèque est normalisé au réglage comme au chargement (trim, slashes finaux, non-chaîne → défaut)", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		await controlesReglages.get(onglet.containerEl)![6]!.declencher(" Biblio /");
+		expect(plugin.settings.dossierBibliotheque).toBe("Biblio");
+		expect(await plugin.loadData()).toMatchObject({ dossierBibliotheque: "Biblio" });
+
+		const plugin2 = creerPlugin();
+		await plugin2.saveData({ dossierBibliotheque: 42 });
+		await plugin2.onload();
+		expect(plugin2.settings.dossierBibliotheque).toBe("05 Pièces jointes/Bibliothèque");
+	});
 });
 
 describe("styles globaux (tâche 15)", () => {

@@ -309,12 +309,12 @@
 - Produit : `listerImages(app, dossier: string, extensions: string[]): {chemin: string, nom: string, taille: number}[]` — récursive, extensions image (png/jpg/jpeg/webp/gif/svg), **tri par nom** (relecture m7) ; **`filtrerImages(images, requete): ImageInfo[]`** **pure** — recherche de la modal, testée jsdom (relecture m7) ; **Modal en grille recevant `mode: "inserer" | "banniere"` fixé par la commande appelante** (relecture I8 — pas de geste ambigu), navigation clavier de la grille (continuité ARIA de 8b), vignettes via `app.vault.getResourcePath` ; deux **commandes** : « Bibliothèque : insérer une illustration » (embed `![[chemin]]` au curseur, mode inserer) et « Bibliothèque : définir comme bannière » (propriété `banner` via processFrontMatter — même garde TFile/erreurs que la tâche 5, mode banniere).
 - Prior art recommandé pour les besoins généraux : `image-picker`, `media-atlas` (décision design).
 
-- [ ] **Step 1 : tests** — `listerImages` sur une arborescence factice : récursivité, filtrage extensions, **tri par nom**, dossier inexistant → liste vide sans exception ; **`filtrerImages`** : sous-chaîne insensible à la casse sur le nom, requête vide → tout.
-- [ ] **Step 2 : run** — FAIL.
-- [ ] **Step 3 : implémenter** index + modal + deux commandes.
-- [ ] **Step 4 : run + build** — PASS.
-- [ ] **Step 5 : vérification manuelle scriptée** — 20 images dans la bibliothèque : recherche, aperçu, insertion embed, bannière appliquée (propriété visible).
-- [ ] **Step 6 : commit** — `feat: bibliothèque d'images (bandeaux et illustrations)`
+- [x] **Step 1 : tests** — `listerImages` sur une arborescence factice : récursivité, filtrage extensions, **tri par nom**, dossier inexistant → liste vide sans exception ; **`filtrerImages`** : sous-chaîne insensible à la casse sur le nom, requête vide → tout.
+- [x] **Step 2 : run** — FAIL.
+- [x] **Step 3 : implémenter** index + modal + deux commandes.
+- [x] **Step 4 : run + build** — PASS. *(vérification manuelle scriptée (Step 5 du plan) → checklist auteur T18 : 20 images dans la bibliothèque — recherche, aperçu, insertion embed, bannière appliquée, propriété visible)*
+- [ ] **Step 5 : vérification manuelle scriptée** — 20 images dans la bibliothèque : recherche, aperçu, insertion embed, bannière appliquée (propriété visible). *(réservée à l'auteur, accumulateur T18)*
+- [ ] **Step 6 : commit** — `feat: bibliothèque d'images (bandeaux et illustrations)` *(commit posé : `cce121b` + correctifs de relecture)*
 
 ### Tâche 18 : propriétés repliables, fluidité, conflits, release v0.1.0
 

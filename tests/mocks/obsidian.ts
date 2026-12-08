@@ -436,15 +436,18 @@ export class Modal {
 		this.modalEl.append(this.titleEl, this.contentEl);
 	}
 
+	/** Chez Obsidian, la modal ouverte est dans le document (le focus y fonctionne) ; fermée, elle en sort. */
 	open(): void {
 		if (this.ouvert) return;
 		this.ouvert = true;
+		document.body.append(this.modalEl);
 		this.onOpen();
 	}
 
 	close(): void {
 		if (!this.ouvert) return;
 		this.ouvert = false;
+		this.modalEl.remove();
 		this.onClose();
 	}
 

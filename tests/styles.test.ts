@@ -336,9 +336,10 @@ describe("styles.css — bibliothèque d'images (tâche 17)", () => {
 	const declarationDe = (classe: string): string =>
 		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
 
-	it("style la modal, la recherche, la grille, les options, vignettes, nom, taille et état vide", () => {
+	it("style la modal, la recherche, le statut, la grille, les options, vignettes, nom, taille et état vide", () => {
 		for (const classe of [
 			".nf-bibliotheque .nf-biblio-recherche",
+			".nf-bibliotheque .nf-biblio-statut",
 			".nf-bibliotheque .nf-biblio-grille",
 			".nf-bibliotheque .nf-biblio-option",
 			".nf-bibliotheque .nf-biblio-vignette",

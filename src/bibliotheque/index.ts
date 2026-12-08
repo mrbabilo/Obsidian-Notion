@@ -11,6 +11,7 @@
  */
 import { Notice, type App, type TFile } from "obsidian";
 import { t } from "../i18n";
+import { estNoteMarkdown } from "../blocs/donnees";
 
 /** Une image de la bibliothèque : chemin complet dans le coffre, nom de fichier, taille en octets. */
 export interface ImageInfo {
@@ -77,7 +78,9 @@ export function filtrerImages(images: readonly ImageInfo[], requete: string): Im
  * `false`. Renvoie `true` si l'écriture a eu lieu.
  */
 export async function definirBanniere(app: App, fichier: TFile, cheminImage: string): Promise<boolean> {
-	if (fichier.extension !== "md") {
+	// Même garde que les données de blocs (tâche 5), même prédicat : seule une note Markdown a un
+	// frontmatter que `processFrontMatter` sait réécrire.
+	if (!estNoteMarkdown(fichier)) {
 		new Notice(t("bibliotheque.banniere.noteNonMarkdown", { note: fichier.path }));
 		return false;
 	}

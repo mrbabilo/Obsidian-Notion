@@ -32,48 +32,76 @@ function formaterTaille(octets: number): string {
 
 /**
  * La grille de la bibliothèque dans `conteneur` : un champ de recherche au-dessus d'une listbox
- * nommée, une option par image (vignette, nom, taille). La saisie refiltre au fil de l'eau
- * (`filtrerImages`, pur) ; les flèches déplacent le focus (droite/bas suivante, gauche/haut
- * précédente, en bouclant aux extrémités), Entrée ou un clic choisissent. Échap n'est pas
- * intercepté : la modal hôte ferme déjà. Aucune image : le message dédié, jamais une grille muette.
+ * nommée, une option par image (vignette, nom, taille), une région `role="status"` qui annonce le
+ * nombre de résultats (continuité 8b), le message « aucune image » **hors** de la listbox (un
+ * enfant non-option y est invalide ARIA). La saisie refiltre au fil de l'eau (`filtrerImages`,
+ * pur) ; les flèches parcourent la liste — depuis la recherche, ArrowDown descend dans la première
+ * option, depuis la première option ArrowUp remonte à la recherche, horizontalement la boucle se
+ * referme aux extrémités — Entrée choisit l'option ciblée (à défaut, la première) et Échap est
+ * laissé à la modal hôte. `aria-selected` suit le focus, chaque option porte sa position
+ * (`aria-posinset`/`aria-setsize`). Renvoie le champ de recherche (la modal hôte y pose le focus).
+ * Les chemins d'aperçus sont résolus **une seule fois par image** (cache par chemin : refiltrer ne
+ * relance pas les requêtes d'aperçus).
  */
-export function creerGrilleImages(conteneur: HTMLElement, options: OptionsGrilleImages): void {
+export function creerGrilleImages(conteneur: HTMLElement, options: OptionsGrilleImages): { recherche: HTMLInputElement } {
 	const versRessource = options.resourcePath ?? ((image: ImageInfo) => image.chemin);
+	const cacheRessources = new Map<string, string>();
+	const resoudre = (image: ImageInfo): string => {
+		let chemin = cacheRessources.get(image.chemin);
+		if (chemin === undefined) {
+			chemin = versRessource(image);
+			cacheRessources.set(image.chemin, chemin);
+		}
+		return chemin;
+	};
+
 	const recherche = conteneur.ownerDocument.createElement("input");
 	recherche.type = "search";
 	recherche.className = "nf-biblio-recherche";
 	recherche.placeholder = t("bibliotheque.recherche");
 	recherche.setAttribute("aria-label", t("bibliotheque.recherche"));
 
+	const statut = conteneur.ownerDocument.createElement("div");
+	statut.setAttribute("role", "status");
+	statut.className = "nf-biblio-statut";
+
 	const boite = conteneur.ownerDocument.createElement("div");
 	boite.className = "nf-biblio-grille";
 	boite.setAttribute("role", "listbox");
 	boite.setAttribute("aria-label", t("bibliotheque.grille.aria"));
 
-	conteneur.append(recherche, boite);
+	// Le message « aucune image » vit à côté de la listbox, pas dedans (ARIA : une listbox ne
+	// contient que des options et des groupes) ; il est simplement montré/caché.
+	const vide = conteneur.ownerDocument.createElement("div");
+	vide.className = "nf-biblio-vide";
+	vide.textContent = t("bibliotheque.aucune");
+
+	conteneur.append(recherche, statut, boite, vide);
 
 	const rendre = (): void => {
 		const visibles = filtrerImages(options.images, recherche.value);
 		boite.replaceChildren();
-		if (visibles.length === 0) {
-			const vide = conteneur.ownerDocument.createElement("div");
-			vide.className = "nf-biblio-vide";
-			vide.textContent = t("bibliotheque.aucune");
-			boite.append(vide);
-			return;
-		}
+		vide.hidden = visibles.length > 0;
+		statut.textContent =
+			visibles.length === 0
+				? t("bibliotheque.aria.sansResultat")
+				: visibles.length === 1
+					? t("bibliotheque.aria.resultat")
+					: t("bibliotheque.aria.resultats", { n: visibles.length });
 		visibles.forEach((image, rang) => {
 			const option = conteneur.ownerDocument.createElement("button");
 			option.type = "button";
 			option.className = "nf-biblio-option";
 			option.setAttribute("role", "option");
 			option.setAttribute("aria-selected", "false");
+			option.setAttribute("aria-posinset", String(rang + 1));
+			option.setAttribute("aria-setsize", String(visibles.length));
 			// Tabindex itinérant : une seule option dans l'ordre des Tab, les flèches prennent le relais.
 			option.tabIndex = rang === 0 ? 0 : -1;
 
 			const vignette = conteneur.ownerDocument.createElement("img");
 			vignette.className = "nf-biblio-vignette";
-			vignette.src = versRessource(image);
+			vignette.src = resoudre(image);
 			vignette.alt = image.nom;
 			vignette.loading = "lazy";
 
@@ -87,12 +115,29 @@ export function creerGrilleImages(conteneur: HTMLElement, options: OptionsGrille
 
 			option.append(vignette, nom, taille);
 			option.addEventListener("click", () => options.onChoix(image));
+			// `aria-selected` suit le focus (8b le fait pour l'item sélectionné de la popover).
+			option.addEventListener("focus", () => {
+				for (const autre of boite.querySelectorAll<HTMLElement>('[role="option"]')) {
+					autre.setAttribute("aria-selected", String(autre === option));
+				}
+			});
 			option.addEventListener("keydown", (evenement) => {
 				const items = [...boite.querySelectorAll<HTMLElement>('[role="option"]')];
 				const rang = items.indexOf(option);
 				let cible: number | null = null;
-				if (evenement.key === "ArrowRight" || evenement.key === "ArrowDown") cible = (rang + 1) % items.length;
-				if (evenement.key === "ArrowLeft" || evenement.key === "ArrowUp") cible = (rang - 1 + items.length) % items.length;
+				// Horizontalement, la boucle se referme aux extrémités.
+				if (evenement.key === "ArrowRight") cible = (rang + 1) % items.length;
+				if (evenement.key === "ArrowLeft") cible = (rang - 1 + items.length) % items.length;
+				if (evenement.key === "ArrowDown") cible = (rang + 1) % items.length;
+				// Verticalement, remonter depuis la première option rend le focus à la recherche.
+				if (evenement.key === "ArrowUp") {
+					if (rang === 0) {
+						evenement.preventDefault();
+						recherche.focus();
+						return;
+					}
+					cible = rang - 1;
+				}
 				if (cible !== null) {
 					evenement.preventDefault();
 					const suivante = items[cible]!;
@@ -113,8 +158,26 @@ export function creerGrilleImages(conteneur: HTMLElement, options: OptionsGrille
 		});
 	};
 
+	// Depuis la recherche : ArrowDown descend dans la première option, Entrée choisit l'option
+	// ciblée (à défaut, la première) — même dialogue clavier que l'input de la popover 8b.
+	recherche.addEventListener("keydown", (evenement) => {
+		if (evenement.key === "ArrowDown") {
+			evenement.preventDefault();
+			boite.querySelector<HTMLElement>('[role="option"]')?.focus();
+			return;
+		}
+		if (evenement.key === "Enter") {
+			evenement.preventDefault();
+			const ciblee =
+				boite.querySelector<HTMLElement>('[role="option"][aria-selected="true"]') ??
+				boite.querySelector<HTMLElement>('[role="option"]');
+			ciblee?.click();
+		}
+	});
+
 	recherche.addEventListener("input", rendre);
 	rendre();
+	return { recherche };
 }
 
 /** Chemin d'aperçu réel d'une image du coffre (`app://…`) ; un chemin disparu donne une chaîne vide. */
@@ -148,7 +211,7 @@ export class ModalBibliotheque extends Modal {
 	onOpen(): void {
 		this.titleEl.setText(t(this.mode === "inserer" ? "bibliotheque.mode.inserer" : "bibliotheque.mode.banniere"));
 		this.modalEl.addClass("nf-bibliotheque");
-		creerGrilleImages(this.contentEl, {
+		const { recherche } = creerGrilleImages(this.contentEl, {
 			mode: this.mode,
 			images: listerImages(this.app, this.dossier),
 			resourcePath: (image) => cheminRessource(this.app, image.chemin),
@@ -157,6 +220,8 @@ export class ModalBibliotheque extends Modal {
 				this.close();
 			},
 		});
+		// Le focus initial va à la recherche, comme l'input de la popover 8b.
+		recherche.focus();
 	}
 }
 

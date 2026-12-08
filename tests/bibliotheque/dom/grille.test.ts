@@ -23,7 +23,7 @@ const IMAGES: ImageInfo[] = [
 ];
 
 /** Construit une grille de test et rend son contenu lisible. */
-function construire(options?: Partial<{ mode: ModeBibliotheque; images: readonly ImageInfo[]; onChoix: (i: ImageInfo) => void }>) {
+function construire(options?: Partial<{ mode: ModeBibliotheque; images: readonly ImageInfo[]; resourcePath: (image: ImageInfo) => string; onChoix: (i: ImageInfo) => void }>) {
 	const conteneur = document.createElement("div");
 	document.body.append(conteneur);
 	const onChoix = vi.fn();
@@ -77,11 +77,11 @@ describe("grille d'images (tâche 17)", () => {
 	});
 
 	it("aucun résultat : le message « aucune image » est affiché, pas d'option", () => {
-		const { recherche, options, boite } = construire();
+		const { recherche, options, conteneur } = construire();
 		recherche.value = "inexistant";
 		recherche.dispatchEvent(new Event("input"));
 		expect(options()).toHaveLength(0);
-		expect(boite.textContent).toContain(t("bibliotheque.aucune"));
+		expect(conteneur.textContent).toContain(t("bibliotheque.aucune"));
 	});
 
 	it("clic : l'image choisie arrive à onChoix", () => {
@@ -110,10 +110,67 @@ describe("grille d'images (tâche 17)", () => {
 		expect(document.activeElement).toBe(options()[2]);
 	});
 
+	it("la navigation part de la recherche : ArrowDown descend dans la première option, ArrowUp sur la première option remonte (continuité 8b)", () => {
+		const { recherche, options } = construire();
+		recherche.focus();
+		recherche.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+		expect(document.activeElement).toBe(options()[0]);
+		options()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+		expect(document.activeElement).toBe(recherche);
+	});
+
+	it("Entrée dans la recherche choisit l'option ciblée — ou la première si aucune n'est ciblée", () => {
+		const { recherche, options, onChoix } = construire();
+		recherche.focus();
+		recherche.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		expect(onChoix).toHaveBeenCalledWith(IMAGES[0]);
+		onChoix.mockClear();
+		options()[1]!.focus();
+		recherche.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		expect(onChoix).toHaveBeenCalledWith(IMAGES[1]);
+	});
+
+	it("le message « aucune image » n'est pas un enfant de la listbox (un enfant non-option y est invalide ARIA)", () => {
+		const { conteneur, boite } = construire({ images: [] });
+		expect(boite.children).toHaveLength(0);
+		expect(conteneur.textContent).toContain(t("bibliotheque.aucune"));
+	});
+
+	it("un statut annonce le nombre de résultats (continuité 8b : région live), mis à jour au filtrage", () => {
+		const { conteneur, recherche } = construire();
+		const statut = conteneur.querySelector('[role="status"]');
+		expect(statut?.textContent).toContain(t("bibliotheque.aria.resultats", { n: 3 }));
+		recherche.value = "beta";
+		recherche.dispatchEvent(new Event("input"));
+		expect(statut?.textContent).toContain(t("bibliotheque.aria.resultat"));
+	});
+
+	it("aria-selected suit le focus, chaque option porte sa position et la taille du jeu", () => {
+		const { options, boite } = construire();
+		expect(options()[1]!.getAttribute("aria-selected")).toBe("false");
+		options()[1]!.focus();
+		options()[1]!.dispatchEvent(new Event("focus", { bubbles: true }));
+		expect(options()[1]!.getAttribute("aria-selected")).toBe("true");
+		expect(options()[0]!.getAttribute("aria-selected")).toBe("false");
+		for (const [rang, option] of options().entries()) {
+			expect(option.getAttribute("aria-posinset")).toBe(String(rang + 1));
+			expect(option.getAttribute("aria-setsize")).toBe("3");
+		}
+		expect(boite.getAttribute("role")).toBe("listbox");
+	});
+
+	it("les chemins d'aperçu sont résolus une seule fois par image, même au refiltrage (cache)", () => {
+		const resourcePath = vi.fn((image: ImageInfo) => `app://ressources/${image.chemin}`);
+		const { recherche } = construire({ resourcePath });
+		recherche.value = "";
+		recherche.dispatchEvent(new Event("input"));
+		expect(resourcePath).toHaveBeenCalledTimes(3);
+	});
+
 	it("sans image : le message « aucune image » dès l'ouverture, pas d'option", () => {
-		const { options, boite } = construire({ images: [] });
+		const { options, conteneur } = construire({ images: [] });
 		expect(options()).toHaveLength(0);
-		expect(boite.textContent).toContain(t("bibliotheque.aucune"));
+		expect(conteneur.textContent).toContain(t("bibliotheque.aucune"));
 	});
 
 	it("contrat CSS : la grille et la modal existent dans styles.css (jsdom ne calcule pas la cascade)", () => {
@@ -182,6 +239,13 @@ describe("ModalBibliotheque (tâche 17)", () => {
 		expect(onChoix).toHaveBeenCalledWith({ chemin: "B/alpha.png", nom: "alpha.png", taille: 100 });
 		// `ouvert` est l'état du mock de Modal (le vrai n'expose pas ce drapeau) : lecture castée.
 		expect((modal as unknown as { ouvert: boolean }).ouvert).toBe(false);
+	});
+
+	it("le focus initial va au champ de recherche (comme l'input de la popover 8b)", () => {
+		const app = creerAppBibliotheque(["B/alpha.png"]);
+		const modal = new ModalBibliotheque(app, { dossier: "B", mode: "inserer", onChoix: () => {} });
+		modal.open();
+		expect(document.activeElement?.getAttribute("aria-label")).toBe(t("bibliotheque.recherche"));
 	});
 
 	it("un dossier sans image : le message « aucune image » est affiché dès l'ouverture", () => {

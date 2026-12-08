@@ -798,6 +798,12 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 	font-size: var(--font-ui-smaller);
 }
 
+.nf-bibliotheque .nf-biblio-statut {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-bottom: var(--size-2-2);
+}
+
 .nf-bibliotheque .nf-biblio-vide {
 	color: var(--text-muted);
 	padding: var(--size-4-2) 0;
