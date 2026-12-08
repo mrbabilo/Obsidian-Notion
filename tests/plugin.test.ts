@@ -46,10 +46,10 @@ describe("NotionFlowPlugin", () => {
 		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
 	});
 
-	it("enregistre le post-processeur de lecture des couleurs (aucun conflit possible, contrairement aux langages)", async () => {
+	it("enregistre les post-processeurs de lecture (couleurs T13, puces T16) — aucun conflit possible, contrairement aux langages", async () => {
 		const plugin = creerPlugin();
 		await plugin.onload();
-		expect(enregistrementsDe(plugin).postProcesseurs).toHaveLength(1);
+		expect(enregistrementsDe(plugin).postProcesseurs).toHaveLength(2);
 	});
 
 	it("complète des réglages enregistrés partiels avec les valeurs par défaut", async () => {

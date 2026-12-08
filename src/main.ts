@@ -9,6 +9,8 @@ import { creerExtensionPoignees } from "./poignees/extension";
 import { creerExtensionToolbar } from "./toolbar/extension";
 import { creerExtensionCouleurs } from "./couleurs/extension";
 import { creerPostProcesseurCouleurs } from "./couleurs/postprocess";
+import { creerExtensionListes } from "./listes/extension";
+import { creerPostProcesseurPuces } from "./listes/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import type { Extension } from "@codemirror/state";
 
@@ -76,7 +78,7 @@ export default class NotionFlowPlugin extends Plugin {
 
 	/** Les extensions d'éditeur pour les réglages courants. */
 	private extensionsCourantes(): Extension[] {
-		return [this.extensionMenu(), this.extensionPoignees(), this.extensionToolbar(), creerExtensionCouleurs()];
+		return [this.extensionMenu(), this.extensionPoignees(), this.extensionToolbar(), creerExtensionCouleurs(), creerExtensionListes()];
 	}
 
 	/** L'extension du menu pour les réglages courants (déclencheur, indication sur la ligne vide). */
@@ -105,6 +107,7 @@ export default class NotionFlowPlugin extends Plugin {
 	 */
 	private enregistrerPostProcesseurs(): void {
 		this.registerMarkdownPostProcessor(creerPostProcesseurCouleurs());
+		this.registerMarkdownPostProcessor(creerPostProcesseurPuces());
 	}
 
 	private enregistrerExtensions(): void {

@@ -274,6 +274,46 @@ body.theme-dark {
 .nf-c-fond-rose.nf-c-fond-rose { background-color: var(--nf-palette-pink_background); }
 .nf-c-fond-rouge.nf-c-fond-rouge { background-color: var(--nf-palette-red_background); }
 
+/* ── Listes à puces personnalisées (tâche 16) ──────────────────────
+ * La variable `--nf-puce` porte le caractère de puce (quoté, avec son espace) : définie en CSS
+ * pur par les presets, posée en attribut `style` de la ligne ou de l'élément pour un caractère
+ * direct (`nf-liste--perso`, extension CM6 et post-processeur). En lecture, la règle
+ * `list-style-type` s'applique aux `li` de la liste ; en live preview, la puce d'Obsidian est le
+ * `::after` du span `.list-bullet` injecté dans la ligne CM (sélecteur vérifié dans l'app.css
+ * installé, leçon T15 : jamais deviner l'hôte) — son contenu passe à `var(--nf-puce)` et sa
+ * couleur suit la variable de thème `--list-marker-color`, comme en lecture (`::marker`).
+ */
+.nf-liste--etoile { --nf-puce: "✦ "; }
+.nf-liste--fleche { --nf-puce: "▸ "; }
+.nf-liste--chevron { --nf-puce: "› "; }
+.nf-liste--carre { --nf-puce: "▪ "; }
+.nf-liste--cercle { --nf-puce: "○ "; }
+
+ul.nf-liste--etoile,
+ul.nf-liste--fleche,
+ul.nf-liste--chevron,
+ul.nf-liste--carre,
+ul.nf-liste--cercle,
+ul.nf-liste--perso,
+ol.nf-liste--etoile,
+ol.nf-liste--fleche,
+ol.nf-liste--chevron,
+ol.nf-liste--carre,
+ol.nf-liste--cercle,
+ol.nf-liste--perso {
+	list-style-type: var(--nf-puce);
+}
+
+.markdown-source-view.mod-cm6 .cm-line[class*="nf-liste--"] .list-bullet:after {
+	content: var(--nf-puce);
+	background: none;
+	width: auto;
+	height: auto;
+	border: none;
+	transform: none;
+	color: var(--list-marker-color);
+}
+
 /* ── Styles globaux (tâche 15) ─────────────────────────────────────
  * Les variables `--nf-h*` / `--nf-bloc-couleur` sont posées sur `body` par le plugin
  * (src/styles/variables.ts) et portent une clé de palette ; unset (ou « Par défaut »), la règle
