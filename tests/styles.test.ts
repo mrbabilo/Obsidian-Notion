@@ -317,11 +317,12 @@ describe("styles.css — toolbar de sélection (tâche 11)", () => {
 });
 
 describe("styles.css — bibliothèque d'images (tâche 17)", () => {
-	/** Règles de la section de la bibliothèque : dernière section du fichier, elle court jusqu'à la fin. */
+	/** Règles de la section de la bibliothèque, bornée à la section suivante (propriétés, tâche 18). */
 	function reglesBibliotheque(): { selecteurs: string[]; declarations: string }[] {
 		const debut = css.indexOf("Bibliothèque d'images");
 		expect(debut, "la section de la bibliothèque a disparu").toBeGreaterThan(-1);
-		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const fin = css.indexOf("Panneau des propriétés replié", debut);
+		const reste = css.slice(css.indexOf("*/", debut) + 2, fin === -1 ? undefined : css.lastIndexOf("/*", fin)).replace(/\/\*[\s\S]*?\*\//g, "");
 		const regles: { selecteurs: string[]; declarations: string }[] = [];
 		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 			regles.push({
@@ -355,6 +356,45 @@ describe("styles.css — bibliothèque d'images (tâche 17)", () => {
 
 	it("la grille est en colonnes égales (compte fixe, précédent du projet), sans longueur en dur", () => {
 		expect(declarationDe(".nf-bibliotheque .nf-biblio-grille")).toMatch(/repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+	});
+
+	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
+		for (const { declarations } of regles) {
+			expect(declarations).not.toContain("!important");
+			expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+			const sansVariables = declarations.replace(/var\([^)]*\)/g, "");
+			expect(sansVariables, declarations).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|em|rem)\b/);
+		}
+	});
+});
+
+describe("styles.css — panneau des propriétés replié (tâche 18)", () => {
+	/** Règles de la section, dernière du fichier : elle court jusqu'à la fin. */
+	function reglesPanneau(): { selecteurs: string[]; declarations: string }[] {
+		const debut = css.indexOf("Panneau des propriétés replié");
+		expect(debut, "la section du panneau des propriétés a disparu").toBeGreaterThan(-1);
+		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const regles: { selecteurs: string[]; declarations: string }[] = [];
+		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			regles.push({
+				selecteurs: (correspondance[1] ?? "").split(",").map((s) => s.trim()),
+				declarations: (correspondance[2] ?? "").trim(),
+			});
+		}
+		return regles;
+	}
+
+	const regles = reglesPanneau();
+
+	it("ramène la variable d'Obsidian de l'édition à `none` sous la classe du réglage", () => {
+		const regle = regles.find((r) => r.selecteurs.includes(`.${"nf-proprietes-repliees"}`));
+		expect(regle, "la règle du panneau replié a disparu").toBeDefined();
+		expect(regle!.declarations).toMatch(/--metadata-display-editing:\s*none/);
+	});
+
+	it("ne touche pas l'affichage en lecture (variable distincte d'Obsidian)", () => {
+		const declarations = regles.map((r) => r.declarations).join(";");
+		expect(declarations).not.toMatch(/--metadata-display-reading/);
 	});
 
 	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {

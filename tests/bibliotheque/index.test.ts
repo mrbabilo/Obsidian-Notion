@@ -159,6 +159,23 @@ describe("definirBanniere (tâche 17)", () => {
 		expect(appels[0]!.frontmatter).toEqual({ titre: "N", banner: "B/img.png" });
 	});
 
+	it("une note sans frontmatter reçoit la propriété : le YAML est créé par processFrontMatter (I7)", async () => {
+		// Contrat de l'hôte : le callback reçoit un objet vide quand la note n'a pas de frontmatter,
+		// et Obsidian écrit le bloc YAML au retour. Notre code ne présuppose aucune clé existante.
+		const appels: Record<string, unknown>[] = [];
+		const app = {
+			fileManager: {
+				processFrontMatter: async (_f: unknown, fn: (fm: Record<string, unknown>) => void) => {
+					const frontmatter: Record<string, unknown> = {};
+					fn(frontmatter);
+					appels.push(frontmatter);
+				},
+			},
+		} as unknown as App;
+		await expect(definirBanniere(app, fauxNote("Notes/Sans.md"), "B/img.png")).resolves.toBe(true);
+		expect(appels).toEqual([{ banner: "B/img.png" }]);
+	});
+
 	it("un fichier qui n'est pas une note Markdown n'est jamais écrit (notice, sans appel)", async () => {
 		const { app, appels } = creerAppBanniere();
 		const carte = fichier("Cartes/c.canvas");

@@ -3,6 +3,7 @@ import { t } from "./i18n";
 import { reglesCorrigees, type RegleModele } from "./modeles/auto";
 import { STYLES_GLOBAUX_DEFAUT, appliquerStylesGlobaux, type StyleBloc, type StyleTitre, type StylesGlobaux } from "./styles/variables";
 import { CLASSES_COULEURS, type CléCouleur } from "./couleurs/marqueur";
+import { appliquerPanneauProprietes } from "./panneau";
 import type NotionFlowPlugin from "./main";
 
 export interface NotionFlowSettings {
@@ -127,6 +128,8 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 						if (INTERRUPTEURS_MENU.includes(cle)) this.plugin.reconfigurerMenuSlash();
 						if (INTERRUPTEURS_POIGNEES.includes(cle)) this.plugin.reconfigurerPoignees();
 						if (INTERRUPTEURS_TOOLBAR.includes(cle)) this.plugin.reconfigurerToolbar();
+						// Le panneau des propriétés s'applique tout de suite, sans rechargement.
+						if (cle === "panneauProprietesReplie") appliquerPanneauProprietes(valeur);
 					}),
 				);
 		}

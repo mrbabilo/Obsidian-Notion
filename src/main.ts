@@ -12,6 +12,7 @@ import { creerPostProcesseurCouleurs } from "./couleurs/postprocess";
 import { creerExtensionListes } from "./listes/extension";
 import { creerPostProcesseurPuces } from "./listes/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
+import { appliquerPanneauProprietes } from "./panneau";
 import { definirBanniereNoteActive, insererIllustration, ModalBibliotheque, type ModeBibliotheque } from "./bibliotheque/picker";
 import type { ImageInfo } from "./bibliotheque/index";
 import type { Extension } from "@codemirror/state";
@@ -30,6 +31,7 @@ export default class NotionFlowPlugin extends Plugin {
 	async onload(): Promise<void> {
 		await this.loadSettings();
 		appliquerStylesGlobaux(this.settings.stylesGlobaux);
+		appliquerPanneauProprietes(this.settings.panneauProprietesReplie);
 		this.addSettingTab(new NotionFlowSettingTab(this.app, this));
 		await this.brancherModeles();
 		this.enregistrerCommandes();

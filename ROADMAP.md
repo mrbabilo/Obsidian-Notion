@@ -2,13 +2,13 @@
 
 <!-- jalons, du plus proche au plus lointain -->
 
+## Terminé
+
+- **v1 — expérience d'édition** (18 tâches, TDD + relectures à froid) : menu slash riche (CodeMirror 6), poignées « + » / « … », toolbar de sélection, blocs stylés interactifs (bouton programmable, carte, étiquette, progression, évaluation, **table des matières**), **couleurs de bloc par marqueur**, **modèles automatiques par dossier**, **styles globaux des titres/blocs**, **listes à puces personnalisées**, **bibliothèque d'images**, panneau de propriétés repliable, interface française. **Release `v0.1.0`** (2026-12-08 : installable via BRAT). Design : [docs/superpowers/specs/2026-12-03-obsidian-notion-design.md](docs/superpowers/specs/2026-12-03-obsidian-notion-design.md) ; plan : [docs/superpowers/plans/2026-12-03-v1-experience-edition.md](docs/superpowers/plans/2026-12-03-v1-experience-edition.md) ; études : [docs/audits/](docs/audits/).
+
 ## En cours
 
-- **v1 — expérience d'édition** (18 tâches planifiées) : menu slash riche (CodeMirror 6), poignées « + » / « … », toolbar de sélection, blocs stylés interactifs (bouton programmable, carte, étiquette, progression, évaluation, **table des matières**), **couleurs de bloc par marqueur**, **modèles automatiques par dossier**, **styles globaux des titres/blocs**, **listes à puces personnalisées**, **bibliothèque d'images**, panneau de propriétés repliable, interface française
-- Design validé + relecture critique intégrée : [docs/superpowers/specs/2026-12-03-obsidian-notion-design.md](docs/superpowers/specs/2026-12-03-obsidian-notion-design.md)
-- Plan d'implémentation (18 tâches, TDD) : [docs/superpowers/plans/2026-12-03-v1-experience-edition.md](docs/superpowers/plans/2026-12-03-v1-experience-edition.md)
-- Études terminées : [docs/audits/](docs/audits/) — AFFiNE, AppFlowy, UI Notion connectée, inventaire des 32 blocs, API bases de données
-- **Prochaine étape : T18 (17 des 18 tâches terminées en TDD + relectures à froid, toutes poussées)**
+- **Prochaine étape : v2 — import Notion complet** (recette : `docs/audits/etude-api-bases-notion.md` §10)
 
 ## À venir
 

@@ -6,11 +6,26 @@ Plugin Obsidian « façon Notion » : édition fluide (menu slash riche, poigné
 
 ## Démarrage
 
-<!-- installation / lancement : à compléter à la première version installable -->
+### Installation par BRAT (recommandé)
+
+1. Installez [BRAT](https://github.com/TfTHacker/obsidian42-brat) dans Obsidian (Plugins communautaires → Parcourir → « BRAT »).
+2. BRAT → **Add Beta plugin** → `https://github.com/mrbabilo/Obsidian-Notion` → **Add Plugin**.
+3. Activez **Notion Flow** dans les plugins communautaires, puis rouvrez la note à éditer.
+
+### Installation manuelle
+
+Copiez `main.js`, `manifest.json` et `styles.css` (assets de la dernière release) dans
+`.obsidian/plugins/obsidian-notion/`, redémarrez Obsidian, puis activez le plugin.
 
 ## Usage
 
-<!-- ce que ça fait, comment s'en servir : à compléter -->
+- **Menu slash** : tapez `/` (réglable) en début de ligne pour insérer un bloc.
+- **Poignées de blocs** : survolez un bloc, « + » insère, « … » duplique, copie, colore, supprime ou déplace (glisser-déposer).
+- **Toolbar de sélection** : met en forme le texte sélectionné (gras, italique, surligné, code, lien, couleur).
+- **Blocs stylés** : ```` ```button ````, ```` ```card ````, ```` ```label ````, ```` ```progress ````, ```` ```rating ```` et ```` ```toc ````, renseignés en `clé: valeur` dans la fence.
+- **Bibliothèque d'images** (commandes) : « insérer une illustration » (embed au curseur) et « définir comme bannière » (propriété `banner`, affichée par Pixel Banner si vous l'utilisez).
+- **Réglages** : caractère du menu, indication sur ligne vide, poignées, toolbar, **propriétés repliées**, modèles automatiques par dossier, styles globaux (titres et blocs), dossier de la bibliothèque d'images.
+
 
 ## Sécurité
 

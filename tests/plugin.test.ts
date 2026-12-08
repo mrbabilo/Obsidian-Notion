@@ -7,6 +7,7 @@ import { desactiverReglesTemplater } from "../src/modeles/auto";
 import { rendreBloc } from "../src/blocs/rendu";
 import { TYPES_BLOC } from "../src/blocs/types";
 import { DEFAULT_SETTINGS } from "../src/settings";
+import { CLASSE_PANNEAU_REPLIE } from "../src/panneau";
 import { t } from "../src/i18n";
 import { FACET_REGLAGES, type ReglagesMenuSlash } from "../src/slash/extension";
 import { FACET_POIGNEES, type ReglagesPoignees } from "../src/poignees/extension";
@@ -235,6 +236,37 @@ describe("onglet de réglages", () => {
 		await plugin2.saveData({ dossierBibliotheque: 42 });
 		await plugin2.onload();
 		expect(plugin2.settings.dossierBibliotheque).toBe("05 Pièces jointes/Bibliothèque");
+	});
+});
+
+describe("panneau des propriétés replié (tâche 18)", () => {
+	afterEach(() => {
+		document.body.classList.remove(CLASSE_PANNEAU_REPLIE);
+	});
+
+	it("au chargement, la classe suit le réglage enregistré", async () => {
+		const plugin = creerPlugin();
+		await plugin.saveData({ panneauProprietesReplie: true });
+		await plugin.onload();
+		expect(document.body.classList.contains(CLASSE_PANNEAU_REPLIE)).toBe(true);
+
+		const plugin2 = creerPlugin();
+		await plugin2.onload();
+		expect(document.body.classList.contains(CLASSE_PANNEAU_REPLIE)).toBe(false);
+	});
+
+	it("l'interrupteur de l'onglet pose et retire la classe immédiatement", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const onglet = enregistrementsDe(plugin).onglets[0]!;
+		onglet.display();
+		// Texte, puis les 5 interrupteurs : le panneau des propriétés est le 4e (index 4).
+		const interrupteur = controlesReglages.get(onglet.containerEl)![4]!;
+		await interrupteur.declencher(true);
+		expect(plugin.settings.panneauProprietesReplie).toBe(true);
+		expect(document.body.classList.contains(CLASSE_PANNEAU_REPLIE)).toBe(true);
+		await interrupteur.declencher(false);
+		expect(document.body.classList.contains(CLASSE_PANNEAU_REPLIE)).toBe(false);
 	});
 });
 

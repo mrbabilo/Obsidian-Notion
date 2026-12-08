@@ -808,3 +808,13 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 	color: var(--text-muted);
 	padding: var(--size-4-2) 0;
 }
+
+/* ───────────────────────── Panneau des propriétés replié (tâche 18) ─────────────────────────
+ * Le réglage pose `.nf-proprietes-repliees` sur `body` ; Obsidian déclare ses deux variables
+ * d'affichage sur `body` aussi, une classe y surclasse donc sans `!important`. Seule l'édition est
+ * ramenée à `none` : la lecture garde sa variable, le panneau natif reste entier.
+ * ──────────────────────────────────────────────────────────────────────────────────────────── */
+
+.nf-proprietes-repliees {
+	--metadata-display-editing: none;
+}
