@@ -318,7 +318,8 @@ describe("adapterArbreEnSerie — lecture en série du même état", () => {
 		const duree = performance.now() - debut;
 		expect(lues).toBeGreaterThan(1000);
 		// Large : un parcours par fenêtre, pas un par ligne (la lecture simple met plus de 100 ms ici).
-		expect(duree).toBeLessThan(20);
+		// Marge à 50 ms : une machine chargée a déjà mesuré 20,2 ms sur un seuil à 20 (test instable).
+		expect(duree).toBeLessThan(50);
 	});
 });
 
