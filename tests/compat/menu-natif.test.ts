@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
-import { desactiverMenuNatif, menuNatifActif, reactiverMenuNatif } from "../../src/compat/menu-natif";
+import { desactiverMenuNatif, MODULE_MENU_NATIF, reactiverMenuNatif } from "../../src/compat/menu-natif";
 
 function moduleNatif(actif: boolean) {
 	const module = {
@@ -22,17 +22,10 @@ function moduleNatif(actif: boolean) {
 }
 
 function appAvec(module: unknown): App {
-	return { internalPlugins: { plugins: { "slash-command": module } } } as unknown as App;
+	return { internalPlugins: { plugins: { [MODULE_MENU_NATIF]: module } } } as unknown as App;
 }
 
 describe("menu slash natif d'Obsidian", () => {
-	it("dit actif seulement si le module existe et est activé", () => {
-		expect(menuNatifActif(appAvec(moduleNatif(true)))).toBe(true);
-		expect(menuNatifActif(appAvec(moduleNatif(false)))).toBe(false);
-		expect(menuNatifActif(appAvec(undefined))).toBe(false);
-		expect(menuNatifActif({} as unknown as App)).toBe(false);
-	});
-
 	it("désactive un module actif et le dit", () => {
 		const module = moduleNatif(true);
 		expect(desactiverMenuNatif(appAvec(module))).toBe(true);

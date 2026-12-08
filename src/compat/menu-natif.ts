@@ -8,8 +8,9 @@
  * à chaque frappe ne suffit pas (elle se rouvre) : le seul remède déterministe est de désactiver
  * le module pendant que Notion Flow tient le menu.
  *
- * L'API `internalPlugins` n'est pas publique : tout est gardé, et un échec se dit à l'utilisateur
- * (notice) au lieu de laisser deux menus se disputer le clavier.
+ * L'API `internalPlugins` n'est pas publique : tout est gardé — un module absent, sans
+ * `disable`/`enable` ou en erreur ne promet rien et ne lève pas. Seule une désactivation
+ * **effective** est annoncée par une notice ; l'appelant sait alors qu'il devra rendre le module.
  */
 import type { App } from "obsidian";
 
@@ -32,11 +33,6 @@ function moduleNatif(app: App): ModulePrincipal | null {
 	const internes = app as unknown as { internalPlugins?: { plugins?: Record<string, ModulePrincipal | undefined> } };
 	const module = internes.internalPlugins?.plugins?.[MODULE_MENU_NATIF];
 	return module !== null && typeof module === "object" ? module : null;
-}
-
-/** Le module natif existe-t-il et est-il actif ? */
-export function menuNatifActif(app: App): boolean {
-	return moduleNatif(app)?.enabled === true;
 }
 
 /**
