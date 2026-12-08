@@ -736,3 +736,69 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 	width: var(--icon-size);
 	height: var(--icon-size);
 }
+
+/* ── Bibliothèque d'images (tâche 17) ───────────────────────────────
+ * La grille vit dans la modal d'Obsidian (`nf-bibliotheque` pose sur `modalEl`) : le champ de
+ * recherche au-dessus, la listbox en grille auto-remplie (vignettes carrées, noms tronqués d'une
+ * ligne, taille en libellé discret). Les variables du thème portent toutes les couleurs et les
+ * tailles : rien de durci (leçon T15 : jamais deviner l'hôte, réutiliser ses variables).
+ */
+.nf-bibliotheque .nf-biblio-recherche {
+	width: 100%;
+	margin-bottom: var(--size-4-2);
+}
+
+.nf-bibliotheque .nf-biblio-grille {
+	display: grid;
+	/* Trois colonnes égales (précédent du projet : la grille des couleurs est à compte fixe) —
+	 * aucune longueur en dur, le contrat CSS l'interdit. */
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--size-4-2);
+}
+
+.nf-bibliotheque .nf-biblio-option {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-2);
+	margin: 0;
+	padding: var(--size-2-2);
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+	text-align: left;
+	cursor: var(--cursor, pointer);
+}
+
+.nf-bibliotheque .nf-biblio-option:hover {
+	background: var(--background-modifier-hover);
+}
+
+.nf-bibliotheque .nf-biblio-option:focus-visible {
+	outline: var(--size-2-1) solid var(--interactive-accent);
+	outline-offset: var(--size-2-1);
+}
+
+.nf-bibliotheque .nf-biblio-vignette {
+	width: 100%;
+	height: var(--size-4-18);
+	object-fit: cover;
+	border-radius: var(--radius-s);
+	background: var(--background-primary);
+}
+
+.nf-bibliotheque .nf-biblio-nom {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-normal);
+}
+
+.nf-bibliotheque .nf-biblio-taille {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.nf-bibliotheque .nf-biblio-vide {
+	color: var(--text-muted);
+	padding: var(--size-4-2) 0;
+}

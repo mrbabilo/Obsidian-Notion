@@ -36,6 +36,7 @@ describe("NotionFlowPlugin", () => {
 			modelesAutoActives: false,
 			modelesAuto: [],
 			stylesGlobaux: { h1: {}, h2: {}, h3: {}, bloc: {} },
+			dossierBibliotheque: "05 Pièces jointes/Bibliothèque",
 		});
 	});
 
@@ -44,6 +45,17 @@ describe("NotionFlowPlugin", () => {
 		await plugin.onload();
 		expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
 		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
+	});
+
+	it("enregistre les deux commandes de la bibliothèque d'images (tâche 17), en français", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const commandes = enregistrementsDe(plugin).commandes;
+		expect(commandes.map((c) => c.id)).toEqual(["bibliotheque-inserer-illustration", "bibliotheque-banniere"]);
+		for (const commande of commandes) {
+			expect(commande.name).toContain("Bibliothèque");
+			expect(typeof commande.callback).toBe("function");
+		}
 	});
 
 	it("enregistre les post-processeurs de lecture (couleurs T13, puces T16) — aucun conflit possible, contrairement aux langages", async () => {
@@ -159,9 +171,10 @@ describe("onglet de réglages", () => {
 		const onglet = enregistrementsDe(plugin).onglets[0];
 		expect(onglet).toBeDefined();
 		onglet?.display();
-		// Texte, 5 interrupteurs, bouton d'ajout de règle, 3 menus + 3 cases de gras, 1 menu de bloc
-		// (tâche 15 ; la section des règles est rendue avant celle des styles).
-		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(14);
+		// Texte, 5 interrupteurs, texte du dossier de la bibliothèque (tâche 17), bouton d'ajout de
+		// règle, 3 menus + 3 cases de gras, 1 menu de bloc (tâche 15 ; les règles sont rendues avant
+		// les styles).
+		expect(controlesReglages.get(onglet!.containerEl)).toHaveLength(15);
 		// Les clés de ces textes sont composées dynamiquement : le test de src/ ne les voit pas.
 		for (const cle of ["placeholderMenu", "poigneesActivees", "toolbarSelection", "panneauProprietesReplie", "modelesAutoActives"]) {
 			for (const suffixe of ["nom", "desc"]) {
@@ -226,7 +239,7 @@ describe("styles globaux (tâche 15)", () => {
 		const plugin = creerPlugin();
 		await plugin.onload();
 		const controles = afficherOnglet(plugin);
-		await controles[7]!.declencher("green"); // menu de couleur du titre 1
+		await controles[8]!.declencher("green"); // menu de couleur du titre 1
 		expect(plugin.settings.stylesGlobaux.h1.couleur).toBe("green");
 		expect(document.body.style.getPropertyValue("--nf-h1-couleur")).toBe("var(--nf-palette-green)");
 		expect(await plugin.loadData()).toMatchObject({ stylesGlobaux: { h1: { couleur: "green" } } });
@@ -236,8 +249,8 @@ describe("styles globaux (tâche 15)", () => {
 		const plugin = creerPlugin();
 		await plugin.onload();
 		const controles = afficherOnglet(plugin);
-		await controles[8]!.declencher(true); // case de gras du titre 1
-		await controles[13]!.declencher("red_background"); // menu de couleur des blocs
+		await controles[9]!.declencher(true); // case de gras du titre 1
+		await controles[14]!.declencher("red_background"); // menu de couleur des blocs
 		expect(plugin.settings.stylesGlobaux.h1.gras).toBe(true);
 		expect(document.body.style.getPropertyValue("--nf-h1-gras")).toBe("800");
 		expect(document.body.style.getPropertyValue("--nf-bloc-couleur")).toBe("var(--nf-palette-red_background)");
@@ -247,8 +260,8 @@ describe("styles globaux (tâche 15)", () => {
 		const plugin = creerPlugin();
 		await plugin.onload();
 		const controles = afficherOnglet(plugin);
-		await controles[7]!.declencher("green");
-		await controles[7]!.declencher("");
+		await controles[8]!.declencher("green");
+		await controles[8]!.declencher("");
 		expect(document.body.style.getPropertyValue("--nf-h1-couleur")).toBe("");
 	});
 
@@ -447,13 +460,13 @@ describe("modèles automatiques par dossier (tâche 14)", () => {
 		await plugin.onload();
 		const onglet = enregistrementsDe(plugin).onglets[0]!;
 		onglet.display();
-		const [boutonAjouter] = controlesReglages.get(onglet.containerEl)!.slice(6);
+		const [boutonAjouter] = controlesReglages.get(onglet.containerEl)!.slice(7);
 		await boutonAjouter!.declencher(true);
 		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "", modele: "" }]);
 		// Rien de persisté tant que rien n'est saisi (la règle vide serait jetée au rechargement).
 		expect(await plugin.loadData()).toBeNull();
 		await onglet.display();
-		const [champDossier] = controlesReglages.get(onglet.containerEl)!.slice(6);
+		const [champDossier] = controlesReglages.get(onglet.containerEl)!.slice(7);
 		await champDossier!.declencher("02 Notes");
 		expect(await plugin.loadData()).toMatchObject({ modelesAuto: [{ dossier: "02 Notes", modele: "" }] });
 	});
@@ -474,21 +487,22 @@ describe("modèles automatiques par dossier (tâche 14)", () => {
 		const onglet = enregistrementsDe(plugin).onglets[0]!;
 		onglet.display();
 		const controles = controlesReglages.get(onglet.containerEl)!;
-		// Aucune règle : le dernier contrôle est le bouton « ajouter ».
-		await controles[6]!.declencher(true);
+		// Aucune règle : le dernier contrôle de la section règles est le bouton « ajouter »
+		// (après le texte du dossier de bibliothèque, tâche 17).
+		await controles[7]!.declencher(true);
 		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "", modele: "" }]);
 
 		onglet.display();
 		const reRendus = controlesReglages.get(onglet.containerEl)!;
-		// Texte, 5 interrupteurs, 2 textes de la règle, bouton supprimer, bouton ajouter, 7 contrôles
-		// de styles (tâche 15 : 3 menus + 3 cases de gras + 1 menu de bloc).
-		expect(reRendus).toHaveLength(17);
-		await reRendus[6]!.declencher("02 Notes");
-		await reRendus[7]!.declencher("Modèles/Note.md");
+		// Texte, 5 interrupteurs, texte bibliothèque, 2 textes de la règle, bouton supprimer, bouton
+		// ajouter, 7 contrôles de styles (tâche 15 : 3 menus + 3 cases de gras + 1 menu de bloc).
+		expect(reRendus).toHaveLength(18);
+		await reRendus[7]!.declencher("02 Notes");
+		await reRendus[8]!.declencher("Modèles/Note.md");
 		expect(plugin.settings.modelesAuto).toEqual([{ dossier: "02 Notes", modele: "Modèles/Note.md" }]);
 		expect(await plugin.loadData()).toMatchObject({ modelesAuto: [{ dossier: "02 Notes", modele: "Modèles/Note.md" }] });
 
-		await reRendus[8]!.declencher(true); // bouton « supprimer » de la règle
+		await reRendus[9]!.declencher(true); // bouton « supprimer » de la règle
 		expect(plugin.settings.modelesAuto).toEqual([]);
 	});
 });

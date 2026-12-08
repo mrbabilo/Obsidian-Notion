@@ -2,7 +2,7 @@ import { MarkdownRenderChild, Notice, Plugin } from "obsidian";
 import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
-import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige } from "./settings";
+import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige, dossierBibliothequeCorrige } from "./settings";
 import { appliquerStylesGlobaux, stylesCorrigees } from "./styles/variables";
 import { brancherModelesAuto, desactiverReglesTemplater, reglesCorrigees } from "./modeles/auto";
 import { creerExtensionPoignees } from "./poignees/extension";
@@ -12,6 +12,8 @@ import { creerPostProcesseurCouleurs } from "./couleurs/postprocess";
 import { creerExtensionListes } from "./listes/extension";
 import { creerPostProcesseurPuces } from "./listes/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
+import { definirBanniereNoteActive, insererIllustration, ModalBibliotheque, type ModeBibliotheque } from "./bibliotheque/picker";
+import type { ImageInfo } from "./bibliotheque/index";
 import type { Extension } from "@codemirror/state";
 
 export default class NotionFlowPlugin extends Plugin {
@@ -30,7 +32,26 @@ export default class NotionFlowPlugin extends Plugin {
 		appliquerStylesGlobaux(this.settings.stylesGlobaux);
 		this.addSettingTab(new NotionFlowSettingTab(this.app, this));
 		await this.brancherModeles();
+		this.enregistrerCommandes();
 		this.chargementExtensions();
+	}
+
+	/**
+	 * Les commandes de la bibliothèque d'images (tâche 17) : la modal reçoit son **mode** fixé par
+	 * la commande (pas de geste ambigu — le titre de la modal nomme ce que fera le choix) et le
+	 * dossier réglé. L'exécution proprement dite (gardes, écriture) vit dans `picker.ts`/`index.ts`,
+	 * testée sans Obsidian ; ici ne reste que le câblage.
+	 */
+	private enregistrerCommandes(): void {
+		const ouvrir = (mode: ModeBibliotheque): void => {
+			const action = (image: ImageInfo): void => {
+				if (mode === "inserer") void insererIllustration(this.app, image.chemin);
+				else void definirBanniereNoteActive(this.app, image.chemin);
+			};
+			new ModalBibliotheque(this.app, { dossier: this.settings.dossierBibliotheque, mode, onChoix: action }).open();
+		};
+		this.addCommand({ id: "bibliotheque-inserer-illustration", name: t("commande.bibliotheque.inserer"), callback: () => ouvrir("inserer") });
+		this.addCommand({ id: "bibliotheque-banniere", name: t("commande.bibliotheque.banniere"), callback: () => ouvrir("banniere") });
 	}
 
 	/**
@@ -176,6 +197,8 @@ export default class NotionFlowPlugin extends Plugin {
 		this.settings.modelesAuto = reglesCorrigees(this.settings.modelesAuto);
 		// Styles globaux assainis (tâche 15) : une couleur hors palette retombe sur l'héritage.
 		this.settings.stylesGlobaux = stylesCorrigees(this.settings.stylesGlobaux);
+		// Dossier de bibliothèque assaini (tâche 17) : slashes finaux retirés, non-chaîne → défaut.
+		this.settings.dossierBibliotheque = dossierBibliothequeCorrige(this.settings.dossierBibliotheque);
 	}
 
 	async saveSettings(): Promise<void> {

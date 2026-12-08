@@ -97,11 +97,12 @@ describe("styles.css — coexistence avec le live preview", () => {
 });
 
 describe("styles.css — poignées de blocs (tâche 9)", () => {
-	/** Règles de la section des poignées, de sa marque à la fin du fichier. */
+	/** Règles de la section des poignées, de sa marque à la section suivante (drag, tâche 10). */
 	function reglesPoignees(): { selecteurs: string[]; declarations: string }[] {
 		const debut = css.indexOf("Poignées de blocs");
 		expect(debut, "la section des poignées a disparu").toBeGreaterThan(-1);
-		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const fin = css.indexOf("Drag de blocs", debut);
+		const reste = css.slice(css.indexOf("*/", debut) + 2, fin === -1 ? undefined : css.lastIndexOf("/*", fin)).replace(/\/\*[\s\S]*?\*\//g, "");
 		const regles: { selecteurs: string[]; declarations: string }[] = [];
 		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 			regles.push({
@@ -215,11 +216,12 @@ describe("styles.css — menu slash (popover DOM custom, tâche 8b)", () => {
 });
 
 describe("styles.css — drag de blocs (tâche 10)", () => {
-	/** Règles de la section du drag, de sa marque à la fin du fichier. */
+	/** Règles de la section du drag, de sa marque à la section suivante (toolbar, tâche 11). */
 	function reglesDrag(): { selecteurs: string[]; declarations: string }[] {
 		const debut = css.indexOf("Drag de blocs");
 		expect(debut, "la section du drag a disparu").toBeGreaterThan(-1);
-		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const fin = css.indexOf("Toolbar de sélection", debut);
+		const reste = css.slice(css.indexOf("*/", debut) + 2, fin === -1 ? undefined : css.lastIndexOf("/*", fin)).replace(/\/\*[\s\S]*?\*\//g, "");
 		const regles: { selecteurs: string[]; declarations: string }[] = [];
 		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 			regles.push({
@@ -268,11 +270,12 @@ describe("styles.css — drag de blocs (tâche 10)", () => {
 });
 
 describe("styles.css — toolbar de sélection (tâche 11)", () => {
-	/** Règles de la section de la toolbar, de sa marque à la fin du fichier. */
+	/** Règles de la section de la toolbar, de sa marque à la section suivante (bibliothèque, tâche 17). */
 	function reglesToolbar(): { selecteurs: string[]; declarations: string }[] {
 		const debut = css.indexOf("Toolbar de sélection");
 		expect(debut, "la section de la toolbar a disparu").toBeGreaterThan(-1);
-		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const fin = css.indexOf("Bibliothèque d'images", debut);
+		const reste = css.slice(css.indexOf("*/", debut) + 2, fin === -1 ? undefined : css.lastIndexOf("/*", fin)).replace(/\/\*[\s\S]*?\*\//g, "");
 		const regles: { selecteurs: string[]; declarations: string }[] = [];
 		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 			regles.push({
@@ -301,6 +304,56 @@ describe("styles.css — toolbar de sélection (tâche 11)", () => {
 		expect(declarations).toMatch(/z-index:\s*var\(--layer-/);
 		expect(declarations).toMatch(/background-color:\s*var\(--background-primary\)/);
 		expect(declarations).toMatch(/box-shadow:\s*var\(--shadow-/);
+	});
+
+	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
+		for (const { declarations } of regles) {
+			expect(declarations).not.toContain("!important");
+			expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+			const sansVariables = declarations.replace(/var\([^)]*\)/g, "");
+			expect(sansVariables, declarations).not.toMatch(/\b[1-9]\d*(\.\d+)?(px|em|rem)\b/);
+		}
+	});
+});
+
+describe("styles.css — bibliothèque d'images (tâche 17)", () => {
+	/** Règles de la section de la bibliothèque : dernière section du fichier, elle court jusqu'à la fin. */
+	function reglesBibliotheque(): { selecteurs: string[]; declarations: string }[] {
+		const debut = css.indexOf("Bibliothèque d'images");
+		expect(debut, "la section de la bibliothèque a disparu").toBeGreaterThan(-1);
+		const reste = css.slice(css.indexOf("*/", debut) + 2).replace(/\/\*[\s\S]*?\*\//g, "");
+		const regles: { selecteurs: string[]; declarations: string }[] = [];
+		for (const correspondance of reste.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			regles.push({
+				selecteurs: (correspondance[1] ?? "").split(",").map((s) => s.trim()),
+				declarations: (correspondance[2] ?? "").trim(),
+			});
+		}
+		return regles;
+	}
+
+	const regles = reglesBibliotheque();
+	const declarationDe = (classe: string): string =>
+		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
+
+	it("style la modal, la recherche, la grille, les options, vignettes, nom, taille et état vide", () => {
+		for (const classe of [
+			".nf-bibliotheque .nf-biblio-recherche",
+			".nf-bibliotheque .nf-biblio-grille",
+			".nf-bibliotheque .nf-biblio-option",
+			".nf-bibliotheque .nf-biblio-vignette",
+			".nf-bibliotheque .nf-biblio-nom",
+			".nf-bibliotheque .nf-biblio-taille",
+			".nf-bibliotheque .nf-biblio-vide",
+		]) {
+			expect(declarationDe(classe), classe).not.toBe("");
+		}
+		expect(regles.some((r) => r.selecteurs.includes(".nf-bibliotheque .nf-biblio-option:hover"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-bibliotheque .nf-biblio-option:focus-visible"))).toBe(true);
+	});
+
+	it("la grille est en colonnes égales (compte fixe, précédent du projet), sans longueur en dur", () => {
+		expect(declarationDe(".nf-bibliotheque .nf-biblio-grille")).toMatch(/repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
 	});
 
 	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {

@@ -11,6 +11,7 @@
 import type { Extension } from "@codemirror/state";
 import type {
 	App,
+	Command,
 	Component as ComposantReel,
 	Editor,
 	EventRef,
@@ -277,6 +278,13 @@ export class MarkdownRenderChild extends Component {
 	}
 }
 
+/** Commande enregistrée par `addCommand`, relue par les tests (forme utilisée par le plugin). */
+export interface CommandeEnregistree {
+	id: string;
+	name: string;
+	callback?: () => unknown;
+}
+
 /** Ce que le mock a retenu des enregistrements demandés par un plugin. */
 export interface EnregistrementsPlugin {
 	/** Extensions CodeMirror passées à `registerEditorExtension`. */
@@ -295,6 +303,8 @@ export interface EnregistrementsPlugin {
 	erreursAutres: Map<string, string>;
 	/** Processeurs de lecture passés à `registerMarkdownPostProcessor` (aucun conflit possible). */
 	postProcesseurs: MarkdownPostProcessor[];
+	/** Commandes passées à `addCommand`, dans l'ordre (tâche 17). */
+	commandes: CommandeEnregistree[];
 }
 
 /** Gestionnaire d'un bloc de code, tel que le reçoit `registerMarkdownCodeBlockProcessor`. */
@@ -392,6 +402,56 @@ export function setIcon(parent: HTMLElement, iconId: string): void {
 	parent.replaceChildren(svg);
 }
 
+/**
+ * Réplique de `Modal` : le vrai fournit `modalEl` / `titleEl` / `contentEl` avant `open()`, qui
+ * appelle `onOpen()`. Les éléments portent les extensions d'Obsidian au prototype des éléments que
+ * le code testé utilise (`setText`, `addClass`). Les tests relisent le DOM de `contentEl`
+ * (tâche 17 : grille de la bibliothèque d'images).
+ */
+function etendreElement(el: HTMLElement): HTMLElement {
+	return Object.assign(el, {
+		setText(texte: string): HTMLElement {
+			el.textContent = texte;
+			return el;
+		},
+		addClass(...classes: string[]): HTMLElement {
+			el.classList.add(...classes);
+			return el;
+		},
+	});
+}
+
+export class Modal {
+	app: App;
+	modalEl: HTMLElement;
+	titleEl: HTMLElement;
+	contentEl: HTMLElement;
+	ouvert = false;
+
+	constructor(app: App) {
+		this.app = app;
+		this.modalEl = etendreElement(document.createElement("div"));
+		this.titleEl = etendreElement(document.createElement("div"));
+		this.contentEl = etendreElement(document.createElement("div"));
+		this.modalEl.append(this.titleEl, this.contentEl);
+	}
+
+	open(): void {
+		if (this.ouvert) return;
+		this.ouvert = true;
+		this.onOpen();
+	}
+
+	close(): void {
+		if (!this.ouvert) return;
+		this.ouvert = false;
+		this.onClose();
+	}
+
+	onOpen(): void {}
+	onClose(): void {}
+}
+
 export class Plugin extends Component {
 	app: App;
 	manifest: PluginManifest;
@@ -403,11 +463,17 @@ export class Plugin extends Component {
 		super();
 		this.app = app;
 		this.manifest = manifest;
-		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map(), postProcesseurs: [] });
+		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map(), postProcesseurs: [], commandes: [] });
 	}
 
 	addSettingTab(onglet: PluginSettingTabReel): void {
 		enregistrementsDe(this).onglets.push(onglet);
+	}
+
+	addCommand(commande: Command): Command {
+		const { id, name, callback } = commande;
+		enregistrementsDe(this).commandes.push({ id, name, callback });
+		return commande;
 	}
 
 	registerEditorExtension(extension: Extension): void {

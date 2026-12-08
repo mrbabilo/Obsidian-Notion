@@ -22,6 +22,8 @@ export interface NotionFlowSettings {
 	modelesAuto: RegleModele[];
 	/** Styles globaux des titres et blocs (tâche 15) : couleur, graisse, héritage du thème par défaut. */
 	stylesGlobaux: StylesGlobaux;
+	/** Dossier (et sous-dossiers) où la bibliothèque d'images choisit ses images (tâche 17) ; vide = tout le coffre. */
+	dossierBibliotheque: string;
 }
 
 export const DEFAULT_SETTINGS: NotionFlowSettings = {
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: NotionFlowSettings = {
 	modelesAutoActives: false,
 	modelesAuto: [],
 	stylesGlobaux: STYLES_GLOBAUX_DEFAUT,
+	dossierBibliotheque: "05 Pièces jointes/Bibliothèque",
 };
 
 /**
@@ -49,6 +52,16 @@ export function caractereMenuValide(valeur: unknown): valeur is string {
 /** Le caractère de menu à conserver : la valeur si elle est valide, le caractère par défaut sinon. */
 export function caractereMenuCorrige(valeur: unknown): string {
 	return caractereMenuValide(valeur) ? valeur : DEFAULT_SETTINGS.caractereMenu;
+}
+
+/**
+ * Le dossier de bibliothèque à conserver : une chaîne, débarrassée de ses slashes finaux (« B/ »
+ * vaut « B ») ; vide = tout le coffre. Toute autre valeur (data.json édité à la main) retombe sur
+ * le défaut — un réglage cassé ne doit pas vider la bibliothèque.
+ */
+export function dossierBibliothequeCorrige(valeur: unknown): string {
+	if (typeof valeur !== "string") return DEFAULT_SETTINGS.dossierBibliotheque;
+	return valeur.replace(/\/+$/, "");
 }
 
 /** Clés booléennes des réglages, pour construire l'onglet sans répétition. */
@@ -114,6 +127,16 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 					}),
 				);
 		}
+
+		new Setting(containerEl)
+			.setName(t("reglages.dossierBibliotheque.nom"))
+			.setDesc(t("reglages.dossierBibliotheque.desc"))
+			.addText((texte) =>
+				texte.setValue(this.plugin.settings.dossierBibliotheque).onChange(async (valeur) => {
+					this.plugin.settings.dossierBibliotheque = valeur.replace(/\/+$/, "");
+					await this.plugin.saveSettings();
+				}),
+			);
 
 		this.afficherReglesModeles();
 		this.afficherStylesGlobaux();
