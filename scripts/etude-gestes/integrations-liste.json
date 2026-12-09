@@ -1,0 +1,130 @@
+[
+ {
+  "type": "integ-html",
+  "libelle": "HTML"
+ },
+ {
+  "type": "integ-google-drive",
+  "libelle": "Google Drive"
+ },
+ {
+  "type": "integ-slack",
+  "libelle": "Slack"
+ },
+ {
+  "type": "integ-trello",
+  "libelle": "Trello"
+ },
+ {
+  "type": "integ-pitch",
+  "libelle": "Pitch"
+ },
+ {
+  "type": "integ-onedrive",
+  "libelle": "OneDrive"
+ },
+ {
+  "type": "integ-dropbox",
+  "libelle": "Dropbox"
+ },
+ {
+  "type": "integ-amplitude",
+  "libelle": "Amplitude"
+ },
+ {
+  "type": "integ-claap",
+  "libelle": "Claap"
+ },
+ {
+  "type": "integ-box",
+  "libelle": "Box"
+ },
+ {
+  "type": "integ-linear",
+  "libelle": "Linear"
+ },
+ {
+  "type": "integ-lucidchart",
+  "libelle": "Lucidchart"
+ },
+ {
+  "type": "integ-lucidspark",
+  "libelle": "Lucidspark"
+ },
+ {
+  "type": "integ-eraser",
+  "libelle": "Eraser"
+ },
+ {
+  "type": "integ-clickup",
+  "libelle": "ClickUp"
+ },
+ {
+  "type": "integ-plus",
+  "libelle": "Plus"
+ },
+ {
+  "type": "integ-dovetail",
+  "libelle": "Dovetail"
+ },
+ {
+  "type": "integ-streak-share",
+  "libelle": "Streak Share"
+ },
+ {
+  "type": "integ-shortcut",
+  "libelle": "Shortcut"
+ },
+ {
+  "type": "integ-sendowl",
+  "libelle": "SendOwl"
+ },
+ {
+  "type": "integ-amplitude-eu",
+  "libelle": "Amplitude - EU"
+ },
+ {
+  "type": "integ-zendesk",
+  "libelle": "Zendesk"
+ },
+ {
+  "type": "integ-google-contacts",
+  "libelle": "Google Contacts"
+ },
+ {
+  "type": "integ-discord",
+  "libelle": "Discord"
+ },
+ {
+  "type": "integ-microsoft-contacts",
+  "libelle": "Microsoft Contacts"
+ },
+ {
+  "type": "integ-pagerduty",
+  "libelle": "PagerDuty"
+ },
+ {
+  "type": "integ-asana",
+  "libelle": "Asana"
+ },
+ {
+  "type": "integ-gitlab",
+  "libelle": "GitLab"
+ },
+ {
+  "type": "integ-zoom",
+  "libelle": "Zoom"
+ },
+ {
+  "type": "integ-adobe-xd",
+  "libelle": "Adobe XD"
+ },
+ {
+  "type": "integ-jira",
+  "libelle": "Jira"
+ },
+ {
+  "type": "integ-github",
+  "libelle": "GitHub"
+ }
+]

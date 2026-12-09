@@ -392,14 +392,21 @@ et seulement une vingtaine d'intégrations, alors que le menu en affiche **52** 
 « Intégration » générique, `externalObjectInstance`). **Le menu rendu est la mesure de référence** pour « ce que l'on
 peut créer » ; le registre sert aux libellés et aux descriptions.
 
-**Où en est la couverture** : **54 des 109** noms ont été créés et mesurés (cette session) ou mesurés avant. Les
-**55 restants** :
-- **23 exclus exprès** : 19 de « Base de données » (ils créent des bases ou des pages dans l'espace), « Page »
-  (sous-page), « Page personnalisée », « Bloc personnalisé », « Bloc IA » (crédits).
-- **32 intégrations non encore essayées** : HTML, Google Drive, Slack, Trello, Pitch, OneDrive, Dropbox, Amplitude,
-  Claap, Box, Linear, Lucidchart, Lucidspark, Eraser, ClickUp, Plus, Dovetail, Streak Share, Shortcut, SendOwl,
-  Amplitude - EU, Zendesk, Google Contacts, Discord, Microsoft Contacts, PagerDuty, Asana, GitLab, Zoom, Adobe XD,
-  Jira, GitHub (certaines peuvent demander un compte : à examiner une par une avant de les créer).
+**Couverture (mise à jour)** : les 55 noms qui restaient ont été traités.
+- **23 exclus exprès** (19 vues, graphiques et bases de données, « Page », « Page personnalisée », « Bloc personnalisé »,
+  « Bloc IA ») : ils créent des pages, des bases ou consomment des crédits dans l'espace.
+- **32 intégrations essayées (`integrations-liste.json`) : 32 créées, 32 restaurées, aucune fenêtre de connexion ouverte**
+  (le script aurait refermé toute fenêtre sans y cliquer). Deux gabarits :
+  - **HTML** : bloc `embed` de 65px, fenêtre **« Ajouter / Charger un fichier HTML »** ;
+  - **les 31 autres** (Google Drive, Slack, Trello, Pitch, OneDrive, Dropbox, Amplitude, Claap, Box, Linear,
+    Lucidchart, Lucidspark, Eraser, ClickUp, Plus, Dovetail, Streak Share, Shortcut, SendOwl, Amplitude - EU, Zendesk,
+    Google Contacts, Discord, Microsoft Contacts, PagerDuty, Asana, GitLab, Zoom, Adobe XD, Jira, GitHub) : bloc
+    `external_object_instance` de **72px** avec une **image** (logo) et le texte **« Intégrer X »**, fenêtre **« Créer
+    un lien »** ; **Google Drive et Box** ajoutent **« Lien / Parcourir Google Drive »** (resp. Box), seul cas où un
+    parcours de compte est proposé (non suivi) ; **Adobe XD** porte en plus la mention **« Ne se met plus à jour »**.
+
+**Bilan** : sur les **109 blocs du menu slash, 86 sont créés et mesurés** (54 + 32) et **23 exclus exprès** ; aucun
+n'est resté sans traitement. Avec « Titre dépliant 4 » (mesuré), les 110 types sont traités.
 
 ## Menu de navigation à droite de la page (`nav-toolbar.mjs nav`)
 

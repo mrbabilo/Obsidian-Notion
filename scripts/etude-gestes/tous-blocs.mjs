@@ -91,7 +91,9 @@ try {
     }
     for (let k = 0; k < 3 && (await evalue(MENUS)).length; k++) { await touche('Escape', 'Escape', 27); await pause(250); }
     if ((await evalue('location.href')) !== url0) { res.alerte = 'adresse changée'; sortie.push(res); console.error('ARRÊT : la page a changé d\'adresse'); fin(3); }
-    if ((await onglets()).length !== depart.length) { res.alerte = 'nouvel onglet'; sortie.push(res); console.error('ARRÊT : un onglet s\'est ouvert'); fin(3); }
+    // Une intégration peut ouvrir une fenêtre de connexion : on ne clique JAMAIS dedans, on la referme (cible CDP) et on continue.
+    { const apres = await onglets(); const nouveaux = apres.filter(t => !depart.some(d => d.id === t.id));
+      if (nouveaux.length) { res.alerte = 'onglet ouvert puis fermé'; res.onglets = nouveaux.map(t => ({ titre: (t.title || '').slice(0, 40), url: (t.url || '').slice(0, 80) })); for (const t of nouveaux) await fetch('http://127.0.0.1:9222/json/close/' + t.id).catch(() => {}); await pause(600); if ((await onglets()).length !== depart.length) { sortie.push(res); console.error('ARRÊT : un onglet ne se ferme pas'); fin(3); } } }
     let ok = JSON.stringify(await evalue(STRUCT)) === init, n = 0;
     while (!ok && n < 40) { await touche('z', 'KeyZ', 90, 4); n++; await pause(350); ok = JSON.stringify(await evalue(STRUCT)) === init; }
     res.annulations = n; res.restaure = ok;
