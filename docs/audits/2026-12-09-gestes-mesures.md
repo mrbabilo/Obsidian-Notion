@@ -42,6 +42,39 @@ Les quatre valeurs calculées retombent sur les mesures (à l'arrondi près). Le
 du bloc et de l'élément de titre sont nulles (0px) : le décalage vient de la structure
 interne du bloc (haut du texte à 22-30px), pas d'une marge.
 
+## Survol automatisé (`scripts/etude-gestes/auto.mjs survol`) — validé contre les relevés manuels
+
+L'auteur a autorisé l'envoi de **déplacements de souris** (jamais de clic ni de frappe). Le
+script ramène la souris au repos, la place au centre de chaque bloc visible, attend
+l'apparition des boutons (relevé toutes les 30 ms) puis mesure. **Validation** : sur les 6
+blocs déjà relevés à la main (texte, Titres 1 à 4, Titre 1 dépliant) les positions et décalages
+sont **identiques** (« + » x=44, poignée x=68 ; décalages +8, +40, +32, +25, +20, +39). La
+méthode automatique est donc fiable pour le survol.
+
+| Bloc | Bloc (x, y, l×h) | « + » (y) | Décalage y | Délai d'apparition |
+|---|---|---|---|---|
+| Titre de la page | 96, 184, 550×48 | aucun | — | aucun bouton (confirmé) |
+| Texte | 96, 248, 550×40 | 256 | +8 | ≤ 34 ms |
+| Titre 1 | 96, 288, 550×79 | 328 | +40 | ≤ 33 ms |
+| Titre 2 | 96, 367, 550×67 | 399 | +32 | ≤ 31 ms |
+| Titre 3 | 96, 434, 550×58 | 459 | +25 | ≤ 33 ms |
+| Titre 4 | 96, 492, 550×51 | 512 | +20 | ≤ 34 ms |
+| Titre 1 dépliant | 96, 544, 550×79 | 583 | +39 | ≤ 31 ms |
+| **Citation** | 96, 623, 550×40 | 631 | +8 | ≤ 40 ms |
+| **Encadré** | 96, 663, 550×82 | 671 | +8 (haut du bloc, pas centré sur l'encadré) | ≤ 38 ms |
+| **Séparateur** | 96, 745, 550×13 | 740 | **−5** (boutons centrés sur le séparateur de 13px) | ≤ 34 ms |
+| Bloc vide | 96, 758, 550×40 | 766 | +8 | ≤ 40 ms |
+
+- **Délai d'apparition** : le relevé a un pas de 30 ms ; les boutons sont présents dès la
+  première lecture après le déplacement (≤ ~40 ms, donc **sans délai perceptible**, aucun
+  fondu : montés d'un coup). Le délai exact est inférieur au pas de mesure.
+- **Règle de position confirmée sur 3 nouveaux blocs** : la citation (+8) suit le texte ;
+  le séparateur (13px) montre que les boutons de 24px sont **centrés sur la ligne du bloc**
+  même quand celui-ci est plus petit qu'eux (13 − 24)/2 = −5,5 → −5 ✓.
+- **Encadré** : boutons à +8 du haut (y=671), alors que le texte de l'encadré est à y=684 :
+  ils s'alignent sur le bloc entier (82px, padding du cadre), pas sur le texte intérieur —
+  **différent des titres** ; à garder pour les poignées du plugin.
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro

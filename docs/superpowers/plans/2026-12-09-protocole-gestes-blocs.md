@@ -9,6 +9,13 @@ Date : 2026-12-09. Pourquoi : le rapport `docs/audits/2026-12-09-blocs-exhaustif
 - Salle blanche : aucun code Notion exécuté ni recopié. Bruts dans `checks/notion-web-app/gestes/` (hors Git) ; le rapport ne cite que des faits observés.
 - Constat préalable (Craft `web_listeners_list`, 2026-12-09) : les gestes sont délégués à la racine `#notion-app` (130 écouteurs, 3 gestionnaires) ; **rien ne se lit dans les écouteurs par bloc**. La mesure passe donc par l'effet observable des gestes.
 
+## Cadre révisé (accord de l'auteur, 2026-12-09 soir)
+
+L'agent peut **déplacer la souris** dans la page jetable (jamais de clic ni de frappe sans accord explicite
+séparé) via `scripts/etude-gestes/auto.mjs survol`, validé contre les relevés manuels. Le mode
+`auto.mjs watch` relève en continu (lecture seule) pendant que l'auteur fait ses gestes. Les clics
+et le clavier restent à l'auteur tant que leur automatisation n'a pas été validée geste par geste.
+
 ## Méthode par geste
 
 1. Instantané « avant » (script de lecture CDP) : DOM du bloc cible et de ses voisins, styles calculés, élément actif, sélection, éléments flottants visibles (poignée, barre d'action, menus `role=menu`/`listbox`), position et taille.
