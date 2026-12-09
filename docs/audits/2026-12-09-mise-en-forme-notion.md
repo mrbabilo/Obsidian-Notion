@@ -11,12 +11,18 @@ par nous, aucun code recopié dans le dépôt ; mesures brutes dans
 
 ## Échelle typographique mesurée (thème clair)
 
-| Niveau | Taille / interligne | Poids | Couleur |
-|---|---|---|---|
-| Titre 1 | 40px / 48px | 700 | rgb(44, 44, 43) |
-| Titre 2 | 30px / 39px | 600 | rgb(44, 44, 43) |
-| Titre 3 | 24px / 31.2px | 600 | rgb(44, 44, 43) |
-| Titre 4 | 20px / 26px | 600 | rgb(44, 44, 43) |
+> **Correction (relevé du 2026-12-09, soir, `typo.mjs` sur des blocs créés à la main)** : la
+> première version de ce tableau décalait les niveaux d'un cran. Le 40px/48px/700 est le
+> **titre de la page** (balise `h1`), pas le bloc « Titre 1 ». Les blocs de titre commencent
+> à 30px. Valeurs mesurées ci-dessous.
+
+| Niveau | Balise | Taille / interligne | Poids | Couleur |
+|---|---|---|---|---|
+| Titre de la page | h1 | 40px / 48px | 700 | rgb(44, 44, 43) |
+| Titre 1 (`#`) | h2 | 30px / 39px | 600 | rgb(44, 44, 43) |
+| Titre 2 (`##`) | h3 | 24px / 31.2px | 600 | rgb(44, 44, 43) |
+| Titre 3 (`###`) | h4 | 20px / 26px | 600 | rgb(44, 44, 43) |
+| Titre 4 (`####`) | aucune (rendu sans balise de titre) | 18px / 23.4px | 600 | rgb(44, 44, 43) |
 | Texte (tâche, citation…) | 16px / 24px | 400 | rgb(44, 44, 43) |
 | Placeholder / hint | 16px / 24px | 500 | rgb(95, 94, 89) |
 
@@ -77,7 +83,7 @@ Blocs posés à la main dans la page de test et mesurés en computed style (80 b
 `tous-blocs-mesures-2026-12-09.json`, capture `page-complete-2026-12-09.png`) :
 
 - **Titres 1→4 imbriqués** : chaque titre enfant est indenté d'un cran d'imbrication
-  (8px), l'échelle 40/30/24/20px se maintient à chaque profondeur.
+  (8px), l'échelle des titres (30/24/20/18px) se maintient à chaque profondeur.
 - **Bloc Onglets (Tab)** : conteneur `width: 100%; max-width: 723px; padding-top/bottom
   8px; padding-inline 8px`, bordure visible (frame) ; chaque onglet est un enfant de
   profondeur 1 ; corps par défaut : « Onglet vide. Cliquez ou déposez des blocs à
