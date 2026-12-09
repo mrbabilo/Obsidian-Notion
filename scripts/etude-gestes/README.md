@@ -35,3 +35,11 @@ node scripts/etude-gestes/rejouer.mjs --etapes=survol,menus,cas   # seulement ce
 (un journal par étape et `resume.json`). La structure de la page est contrôlée après chaque étape : au premier
 écart, l'analyse s'arrête. `tous-blocs-liste.json` liste les 60 types créés ; `tous-blocs-exclus.json` les 50 exclus
 et pourquoi (pages ou bases créées dans l'espace, imports, IA, connexion de compte, types internes).
+
+## Avertissement (2026-12-09, soir)
+
+`preparer.mjs` et `exclus.mjs` portent un bandeau **NON TESTÉ / NE PAS LANCER TEL QUEL** : la tentative des
+23 types de blocs exclus a détruit la page de test (boucle d'annulation sans frein : 40 ⌘Z ont déroulé
+l'historique d'avant la session, et ⌘Z ne marche plus après une navigation). `preparer.mjs` (réécrit 4 fois)
+n'a jamais passé sa vérification finale. Reprise : poser le frein d'annulation, reconstruire la page en un
+seul passage, relancer `rejouer.mjs` pour contrôler. Détail : `.remember/remember.md`.

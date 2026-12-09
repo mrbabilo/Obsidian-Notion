@@ -1,0 +1,94 @@
+[
+ {
+  "type": "excl-page",
+  "libelle": "Page"
+ },
+ {
+  "type": "excl-page-personnalisee",
+  "libelle": "Page personnalisée"
+ },
+ {
+  "type": "excl-bloc-personnalise",
+  "libelle": "Bloc personnalisé"
+ },
+ {
+  "type": "excl-bloc-ia",
+  "libelle": "Bloc IA"
+ },
+ {
+  "type": "excl-vue-table",
+  "libelle": "Vue Table"
+ },
+ {
+  "type": "excl-vue-tableau",
+  "libelle": "Vue Tableau"
+ },
+ {
+  "type": "excl-vue-galerie",
+  "libelle": "Vue Galerie"
+ },
+ {
+  "type": "excl-vue-liste",
+  "libelle": "Vue Liste"
+ },
+ {
+  "type": "excl-vue-fil-dactualite",
+  "libelle": "Vue Fil d’actualité"
+ },
+ {
+  "type": "excl-vue-dashboard",
+  "libelle": "Vue Dashboard"
+ },
+ {
+  "type": "excl-vue-personnalisee",
+  "libelle": "Vue personnalisée"
+ },
+ {
+  "type": "excl-vue-calendrier",
+  "libelle": "Vue Calendrier"
+ },
+ {
+  "type": "excl-vue-chronologie",
+  "libelle": "Vue Chronologie"
+ },
+ {
+  "type": "excl-vue-carte",
+  "libelle": "Vue Carte"
+ },
+ {
+  "type": "excl-graphique-a-barres-verticales",
+  "libelle": "Graphique à barres verticales"
+ },
+ {
+  "type": "excl-graphique-a-barres-horizontales",
+  "libelle": "Graphique à barres horizontales"
+ },
+ {
+  "type": "excl-graphique-en-lignes",
+  "libelle": "Graphique en lignes"
+ },
+ {
+  "type": "excl-graphique-en-anneau",
+  "libelle": "Graphique en anneau"
+ },
+ {
+  "type": "excl-graphique-numerique",
+  "libelle": "Graphique numérique"
+ },
+ {
+  "type": "excl-formulaire",
+  "libelle": "Formulaire"
+ },
+ {
+  "type": "excl-base-de-donnees-integree",
+  "libelle": "Base de données – Intégrée"
+ },
+ {
+  "type": "excl-base-de-donnees-pleine-page",
+  "libelle": "Base de données – Pleine page"
+ },
+ {
+  "type": "excl-vue-liee-de-la-source-de-donnees",
+  "libelle": "Vue liée de la source de données"
+ }
+]
