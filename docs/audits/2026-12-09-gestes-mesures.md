@@ -183,6 +183,86 @@ limitée à la page). Le menu de la poignée est une `listbox` de **265px de lar
   soit il n'est pas affiché à la poignée — **non tranché**.
 - La flèche du titre dépliant : « Ouvrir » → « Fermer », sans menu (refermée par second clic).
 
+## Fin de la famille texte : encadré, séparateur, glisser, saisie, « Transformer en »
+
+### Clavier sur l'encadré (`scenarios.mjs "💡"`)
+
+L'encadré est un **conteneur** : son texte est un **bloc enfant** (texte, x=141). Les gestes
+portent sur cet enfant. Un premier essai a cliqué sur l'**icône** 💡 : le sélecteur d'émojis
+s'est ouvert et Entrée a changé l'icône (annulé) ; le script vise désormais la zone éditable la
+plus large.
+
+| Geste (caret dans « Encadré ») | Résultat |
+|---|---|
+| Entrée en fin | nouveau bloc texte **dans** l'encadré (82 → 122px) |
+| Entrée au milieu | coupe en deux blocs texte, **tous deux dans** l'encadré |
+| Retour arrière au début | le texte **sort et fusionne avec la citation précédente** (« CitationEncadré ») ; l'encadré vidé disparaît (12 → 10 blocs) |
+| Tab / Maj+Tab | aucun effet |
+| ⌘D | duplique l'enfant **dans** l'encadré |
+| ⌘⇧↑ / ⌘⇧↓ | l'enfant **sort** de l'encadré (au-dessus / au-dessous) ; l'encadré reste, vide (74px, icône seule) |
+| ⌘/ | menu de bloc de l'**enfant** (« Texte »), ouvert à x=141 |
+| Échap | quitte l'édition |
+
+### Clavier sur le séparateur (`scenarios.mjs "@separateur"`)
+
+Pas de caret possible : le clic **sélectionne** le séparateur.
+Entrée → nouveau bloc texte dessous (caret dedans) ; Retour arrière → **supprime** le séparateur ;
+Tab → devient **enfant de l'encadré** qui précède ; ⌘D → duplique ; ⌘⇧↑ → entre dans l'encadré
+précédent ; ⌘⇧↓ → passe sous le bloc vide ; ⌘/ → menu réduit (Séparateur, Copier le lien,
+Dupliquer, Déplacer, Supprimer, Demander à l'IA + pied « Date de modification ») ; Maj+Tab, Échap :
+aucun effet.
+
+**Incident corrigé** : ⌘⇧↓ a échangé le séparateur et le bloc vide ; mon relevé ne distinguait pas
+ces deux blocs sans texte, donc rien n'a été annulé. Remis en ordre par un ⌘Z unique vérifié ; le
+script distingue maintenant le séparateur.
+
+### Glisser-déposer de la poignée (`suite.mjs glisser "Bloc test" "Titre 2"`)
+
+Fonctionne par souris CDP (appui, 14 déplacements, relâchement) ; annulé par un ⌘Z.
+
+- **Curseur** pendant le glisser : `grabbing`.
+- **Fantôme** : copie du bloc (550×40) à **opacité 0,4**, qui suit le pointeur avec un décalage
+  **constant** (+19px en x, −20px en y) aux deux relevés.
+- **Indicateur de dépôt** : trait **bleu de 4px** sur toute la largeur du bloc (550px),
+  `rgba(35, 131, 226, 0.43)`, posé à la **frontière entre deux blocs** (bas du bloc survolé) ; en
+  changeant de cible, l'ancien trait s'efface pendant que le nouveau apparaît (opacités 0,42 et
+  0,50 relevées au même instant : **fondu croisé**).
+- **Dépôt** : « Bloc test » passe sous « Titre 2 ».
+
+### Saisie de caractères sur une ligne vide (`suite.mjs saisie`)
+
+Frappes CDP `keyDown` avec texte, sur le **bloc texte vide** de fin de page, puis annulation
+(⌘Z ; repli : effacement des caractères restants). **Le `/` ouvre bien le menu** cette fois (sur
+un bloc neuf et vide) : l'échec du début de session venait de blocs déjà remplis de résidus.
+
+| Saisie | Résultat (type déclaré par Notion dans la classe du bloc) |
+|---|---|
+| `# ` / `## ` / `### ` / `#### ` | `header` 79px / `sub_header` 67px / `sub_sub_header` 58px / titre 4 (`h5`) 51px |
+| `- ` | `bulleted_list` |
+| `1. ` | `numbered_list` |
+| `[] ` | `to_do` |
+| `> ` | menu dépliant (message « Menu dépliant vide… », 80px) |
+| `" ` | `quote` |
+| `---` | `divider` (13px) **et** un nouveau bloc texte dessous, sans espace nécessaire |
+| ```` ``` ```` | `code` (108px), sans espace nécessaire |
+| `/` | **menu de commandes** (375px de large) : Suggestions, puis les types avec raccourci (Titre 1 `#`…) |
+| `@` | **menu Mention** (330px) : Date (Aujourd'hui, Me le rappeler, Demain à 9 h), Personnes (noms du compte, non reproduits ici) |
+| `:` seul | aucun menu (le sélecteur d'émojis demande sans doute des lettres après `:` — non testé) |
+
+Le premier passage de la saisie s'est arrêté (sécurité) : mon relevé ne reconnaissait pas les
+puces et les cases, donc trois conversions n'ont pas été annulées ; le bloc a été remis à l'état
+de texte vide par deux frappes vérifiées. Le relevé lit désormais le **type déclaré par Notion**
+(`notion-<type>-block`), fiable pour tous ces blocs.
+
+### « Transformer en » : non obtenu
+
+Le sous-menu n'apparaît ni au **survol** de l'entrée, ni au **clic** (le clic referme le menu).
+Un essai au **clavier** (↓ puis Entrée) a validé une autre entrée (**Dupliquer**) : le doublon a été
+annulé par un ⌘Z vérifié. Je n'insiste pas : à observer à la main (une capture du sous-menu
+ouvert suffit). Au passage, la `dialog` de la poignée contient bien le **pied** du menu (date de
+modification, auteur, « 2 mots, 9 caractères ») : la question laissée ouverte plus haut est
+tranchée (le pied est hors de la `listbox`, dans la même fenêtre).
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro

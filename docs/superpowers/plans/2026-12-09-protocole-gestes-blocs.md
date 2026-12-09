@@ -58,7 +58,7 @@ Survol d'un bloc texte « Bloc test » (x=96, y=248, 550×40) : apparaissent **d
 - « + » : aria « Cliquez pour ajouter un bloc en dessous… », x=44, y=256, 24×24 ;
 - poignée : aria « Faites glisser pour déplacer, cliquez pour ouvrir le menu », x=68, y=256, 18×24.
 Le menu de suggestions de page vide (« Premiers pas… », rect 565×243) a disparu dès la saisie de texte. Caret après saisie : offset 9, sélection réduite.
-- [ ] 1. Famille texte
+- [x] 1. Famille texte (survol, clavier, menus de poignée, glisser, saisie ; manque : sous-menu « Transformer en », copier/coller, clic droit, double-clic, sélection multiple)
 - [ ] 2. Famille listes
 - [ ] 3. Famille code et maths
 - [ ] 4. Famille tables

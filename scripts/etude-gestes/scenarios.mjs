@@ -1,5 +1,6 @@
 // Scénarios clavier automatisés sur une page Notion JETABLE (CDP, port 9222).
 //   node scenarios.mjs <dossier> <cible1,cible2,...> [geste1,geste2,...]
+// Cible de clic : la balise de titre, sinon la zone éditable la plus large (évite l'icône d'un encadré).
 // Pour chaque cible (début du texte d'un bloc, unique) et chaque geste : clic dans le texte, positionnement du caret,
 // relevé AVANT, UNE frappe, relevé APRÈS, puis annulation (⌘Z) si le contenu a changé, et contrôle que la page est
 // revenue à l'état initial. Si l'état n'est pas restauré après 2 annulations, le script S'ARRÊTE (jamais d'insistance).
@@ -41,7 +42,7 @@ async function ouvre() {
 
 const ETAT = `(() => {
   const R = e => { const q = e.getBoundingClientRect(); return [Math.round(q.x), Math.round(q.y), Math.round(q.width), Math.round(q.height)]; };
-  const typeDe = b => { const t = b.querySelector('h1,h2,h3,h4,h5'); if (t) return t.tagName.toLowerCase(); if (b.querySelector('blockquote')) return 'quote'; if (b.querySelector('[role="checkbox"]')) return 'to_do'; if (b.querySelector('pre')) return 'code'; return 'texte'; };
+  const typeDe = b => { if (b.getBoundingClientRect().height < 20 && !(b.innerText || '').trim()) return 'separateur'; const t = b.querySelector('h1,h2,h3,h4,h5'); if (t) return t.tagName.toLowerCase(); if (b.querySelector('blockquote')) return 'quote'; if (b.querySelector('[role="checkbox"]')) return 'to_do'; if (b.querySelector('pre')) return 'code'; return 'texte'; };
   const blocs = [...document.querySelectorAll('.notion-frame [data-block-id]')].filter(e => { const q = e.getBoundingClientRect(); return q.width > 300 && q.height > 0 && q.x >= 90 && q.x < 400; })
     .map(e => [(e.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 16), R(e), typeDe(e)]);
   const sel = getSelection(), a = document.activeElement;
@@ -71,10 +72,10 @@ try {
   for (const cible of cibles) {
     for (const nom of gestes) {
       const g = GESTES[nom]; if (!g) throw new Error(`geste inconnu : ${nom}`);
-      const pos = await evalue(`(() => { const blocs = [...document.querySelectorAll('.notion-frame [data-block-id]')].filter(b => { const q = b.getBoundingClientRect(); return q.width > 300 && q.x >= 90 && q.x < 400 && q.height > 0; }).filter(b => (b.innerText || '').trim().startsWith(${JSON.stringify(cible)})); if (blocs.length !== 1) return { erreur: blocs.length + ' bloc(s) pour ' + ${JSON.stringify(cible)} }; const t = blocs[0].querySelector('h1,h2,h3,h4,h5') || blocs[0].querySelector('[contenteditable]') || blocs[0]; const q = t.getBoundingClientRect(); return { x: Math.round(q.x + 10), y: Math.round(q.y + q.height / 2) }; })()`);
+      const pos = cible === '@separateur' ? await evalue(`(() => { const b = [...document.querySelectorAll('.notion-frame [data-block-id]')].filter(x => { const q = x.getBoundingClientRect(); return q.width >= 540 && q.x >= 90 && q.x <= 100 && q.height > 0 && q.height < 20 && !(x.innerText || '').trim(); }); if (b.length !== 1) return { erreur: b.length + ' séparateur(s)' }; const q = b[0].getBoundingClientRect(); return { x: Math.round(q.x + q.width / 2), y: Math.round(q.y + q.height / 2), sansCaret: true }; })()`) : await evalue(`(() => { const blocs = [...document.querySelectorAll('.notion-frame [data-block-id]')].filter(b => { const q = b.getBoundingClientRect(); return q.width > 300 && q.x >= 90 && q.x < 400 && q.height > 0; }).filter(b => (b.innerText || '').trim().startsWith(${JSON.stringify(cible)})); if (blocs.length !== 1) return { erreur: blocs.length + ' bloc(s) pour ' + ${JSON.stringify(cible)} }; const eds = [...blocs[0].querySelectorAll('[contenteditable="true"]')].filter(e => e.getBoundingClientRect().width > 0).sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width); const t = blocs[0].querySelector('h1,h2,h3,h4,h5') || eds[0] || blocs[0]; const q = t.getBoundingClientRect(); return { x: Math.round(q.x + 10), y: Math.round(q.y + q.height / 2) }; })()`);
       if (pos.erreur) throw new Error(pos.erreur);
       await clique(pos.x, pos.y); await pause(250);
-      for (const k of g.pre) { await frappe(k); await pause(60); }
+      if (!pos.sansCaret) for (const k of g.pre) { await frappe(k); await pause(60); }   // un séparateur n'a pas de caret
       const avant = await evalue(ETAT);
       await frappe(g.key, g.mods); await pause(500);
       const apres = await evalue(ETAT);
