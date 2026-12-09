@@ -41,10 +41,13 @@ const EXPRESSION = `(() => {
     const l = el.getAttribute('aria-label') || '';
     return /ouvrir le menu|glisser|déplacer|Ajouter un bloc|Cliquez/i.test(l) && vis(el);
   }).slice(0, 10).map(el => ({ aria: el.getAttribute('aria-label').slice(0, 70), rect: rect(el), opacite: getComputedStyle(el).opacity }));
+  const boutons = [...document.querySelectorAll('[role="button"]')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.x > 440; }).slice(0, 40).map(el => ({
+    texte: txt(el, 40), aria: (el.getAttribute('aria-label') || '').slice(0, 50), rect: rect(el), opacite: getComputedStyle(el).opacity, fond: getComputedStyle(el).backgroundColor,
+  }));
   const survol = [...document.querySelectorAll(':hover')].slice(-3).map(el => ({ tag: el.tagName, aria: el.getAttribute('aria-label'), bloc: el.closest('[data-block-id]') ? el.closest('[data-block-id]').getAttribute('data-block-id').slice(0, 8) : null }));
   return {
     t: Date.now(), url: location.href.slice(0, 90), titre: document.title.slice(0, 40),
-    actif, selection, survol, poignees, flottants, blocs, nbBlocs: document.querySelectorAll('[data-block-id]').length,
+    actif, selection, survol, poignees, flottants, boutons, blocs, nbBlocs: document.querySelectorAll('[data-block-id]').length,
   };
 })()`;
 
@@ -77,7 +80,7 @@ function diff(av, ap) {
     if (!egal(av[cle], ap[cle])) out.push(`${cle}: ${JSON.stringify(av[cle])}  →  ${JSON.stringify(ap[cle])}`);
   }
   const cleDe = o => JSON.stringify(o);
-  for (const liste of ['poignees', 'flottants']) {
+  for (const liste of ['poignees', 'flottants', 'boutons']) {
     const A = new Set(av[liste].map(cleDe)), B = new Set(ap[liste].map(cleDe));
     for (const x of B) if (!A.has(x)) out.push(`+ ${liste}: ${x}`);
     for (const x of A) if (!B.has(x)) out.push(`- ${liste}: ${x}`);
