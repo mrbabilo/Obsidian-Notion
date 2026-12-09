@@ -22,7 +22,7 @@ par nous, aucun code recopié dans le dépôt ; mesures brutes dans
 | Titre 1 (`#`) | h2 | 30px / 39px | 600 | rgb(44, 44, 43) |
 | Titre 2 (`##`) | h3 | 24px / 31.2px | 600 | rgb(44, 44, 43) |
 | Titre 3 (`###`) | h4 | 20px / 26px | 600 | rgb(44, 44, 43) |
-| Titre 4 (`####`) | aucune (rendu sans balise de titre) | 18px / 23.4px | 600 | rgb(44, 44, 43) |
+| Titre 4 (`####`) | h5 (relevé avec survol réel ; ma première détection ne cherchait que h1-h4) | 18px / 23.4px | 600 | rgb(44, 44, 43) |
 | Texte (tâche, citation…) | 16px / 24px | 400 | rgb(44, 44, 43) |
 | Placeholder / hint | 16px / 24px | 500 | rgb(95, 94, 89) |
 

@@ -14,7 +14,7 @@ const EXPRESSION = `(() => {
   const txt = (el, n = 40) => (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, n);
   const typeDe = el => {
     const dans = s => !!el.querySelector(s);
-    if (dans('h1')) return 'h1'; if (dans('h2')) return 'h2'; if (dans('h3')) return 'h3'; if (dans('h4')) return 'h4';
+    if (dans('h1')) return 'h1'; if (dans('h2')) return 'h2'; if (dans('h3')) return 'h3'; if (dans('h4')) return 'h4'; if (dans('h5')) return 'h5'; if (dans('h6')) return 'h6';
     if (dans('blockquote')) return 'quote'; if (dans('pre')) return 'code';
     if (dans('[role="checkbox"]')) return 'to_do'; if (dans('.katex')) return 'equation';
     if (dans('iframe')) return 'embed'; if (dans('table')) return 'table'; if (dans('img')) return 'image';
