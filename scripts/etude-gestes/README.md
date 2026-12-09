@@ -31,7 +31,7 @@ node scripts/etude-gestes/rejouer.mjs --etapes=survol,menus,cas   # seulement ce
 ```
 
 Étapes, dans l'ordre : `etat`, `survol`, `menus`, `fleche-ouvrir`, `cmd-entree-1`, `cmd-entree-2`, `fleche-fermer`,
-`clavier-texte`, `clavier-encadre`, `glisser`, `saisie`, `cas`, `tous-blocs`. Sorties : `checks/notion-web-app/analyse/<date>/`
+`clavier-texte`, `clavier-encadre`, `glisser`, `saisie`, `cas`, `navigation`, `toolbar`, `menu-slash`, `tous-blocs`. Sorties : `checks/notion-web-app/analyse/<date>/`
 (un journal par étape et `resume.json`). La structure de la page est contrôlée après chaque étape : au premier
 écart, l'analyse s'arrête. `tous-blocs-liste.json` liste les 60 types créés ; `tous-blocs-exclus.json` les 50 exclus
 et pourquoi (pages ou bases créées dans l'espace, imports, IA, connexion de compte, types internes).

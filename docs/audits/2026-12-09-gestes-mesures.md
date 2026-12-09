@@ -360,6 +360,47 @@ parce que mon contrôle de structure ne regardait que les blocs à x = 90-100 al
 **le tableau est resté sur la page de test** jusqu'à ce que je le supprime (poignée → « Supprimer »). Le contrôle
 couvre désormais x ≤ 110 dans tous les scripts.
 
+## Combien de blocs peut-on créer ? (`menu-slash.mjs`)
+
+Réponse mesurée sur le compte de test : **109 blocs distincts proposés par le menu slash, plus 1 par conversion
+(« Titre dépliant 4 ») = 110 types de blocs**. Le script ouvre le menu sur une ligne neuve, **fait défiler toute la
+liste** (6 545px de contenu, 303px visibles) et relève chaque option avec sa section ; la page est restaurée ensuite
+(2 annulations). Bruts : `checks/notion-web-app/gestes/menu-slash/` (`menu-slash.json`, `blocs-creables.json`).
+
+**Le menu liste 172 entrées, qui ne sont pas toutes des blocs** :
+
+| Section du menu | Entrées | Nature |
+|---|---|---|
+| Suggestions | 3 | HTML, Audio, Abstract — **doublons** de leurs sections |
+| Blocs de base | 15 | texte, titres 1-4, listes, tâches, menu dépliant, page, encadré, citation, tableau, séparateur, lien vers une page |
+| Média | 6 | audio, image, vidéo, code, fichier, aperçu de lien |
+| Base de données | 19 | 10 vues, 5 graphiques, formulaire, base intégrée / pleine page, vue liée |
+| Blocs avancés | 17 | sommaire, équation bloc, bouton, page personnalisée, bloc personnalisé, fil d'Ariane, onglets, bloc synchronisé, 3 titres dépliants, 4 colonnes (2 à 5), Mermaid, bloc IA |
+| Intégrations | 52 | « Intégration » générique + 51 services (Google Drive, Figma, Slack, Trello, GitHub, Jira, Zoom…) |
+| À l'intérieur d'un bloc | 5 | **pas des blocs** : mentions (personne, page), date/rappel, émoji, équation en ligne |
+| Importation | 14 | **pas des blocs** : flux d'import (CSV, Markdown, Confluence, Word, Notion…) |
+| Transformer en | 24 | 22 doublons de noms déjà vus, + « Page dans » (conversion) et **« Titre dépliant 4 »** (seul vrai ajout) |
+| Actions | 17 | **pas des blocs** : copier le lien, dupliquer, déplacer, supprimer, IA, 11 couleurs de texte et de fond, un raccourci utilisateur |
+
+Calcul : 15 + 6 + 19 + 17 + 52 = **109** noms distincts dans les cinq sections de création, + « Titre dépliant 4 » = **110**.
+Les 62 autres entrées sont des doublons (25), des insertions en ligne (5), des imports (14) et des actions (17), plus
+« Page dans ».
+
+**Rapport avec le registre du code** : le registre de la localisation compte aussi **110** types (`newBlock.*`), mais
+c'est une coïncidence de total, pas la même liste : il contient 16 types sans libellé de menu (15 imports + formulaire)
+et seulement une vingtaine d'intégrations, alors que le menu en affiche **52** (le registre les regroupe sous
+« Intégration » générique, `externalObjectInstance`). **Le menu rendu est la mesure de référence** pour « ce que l'on
+peut créer » ; le registre sert aux libellés et aux descriptions.
+
+**Où en est la couverture** : **54 des 109** noms ont été créés et mesurés (cette session) ou mesurés avant. Les
+**55 restants** :
+- **23 exclus exprès** : 19 de « Base de données » (ils créent des bases ou des pages dans l'espace), « Page »
+  (sous-page), « Page personnalisée », « Bloc personnalisé », « Bloc IA » (crédits).
+- **32 intégrations non encore essayées** : HTML, Google Drive, Slack, Trello, Pitch, OneDrive, Dropbox, Amplitude,
+  Claap, Box, Linear, Lucidchart, Lucidspark, Eraser, ClickUp, Plus, Dovetail, Streak Share, Shortcut, SendOwl,
+  Amplitude - EU, Zendesk, Google Contacts, Discord, Microsoft Contacts, PagerDuty, Asana, GitLab, Zoom, Adobe XD,
+  Jira, GitHub (certaines peuvent demander un compte : à examiner une par une avant de les créer).
+
 ## Menu de navigation à droite de la page (`nav-toolbar.mjs nav`)
 
 Le mini-sommaire que l'on voit à droite de la page n'est pas décoratif.
@@ -378,6 +419,52 @@ Le mini-sommaire que l'on voit à droite de la page n'est pas décoratif.
 - Seuls les titres (`h2` à `h5`) y figurent ; ni le texte ni les autres blocs.
 - Pour rendre la page défilable, la fenêtre a été **émulée à 320px de haut** pendant le test, puis rétablie ; rien
   n'a été modifié dans la page.
+
+## Menu de mise en forme du texte, sur sélection (`nav-toolbar.mjs toolbar`)
+
+Sélection du texte d'un bloc (clic, Début, Maj+Fin). **Ce n'est pas une barre horizontale** : une fenêtre
+verticale s'ouvre **sous** la sélection.
+
+- **Fenêtre** : 192px de large sur 317px de haut, fond blanc, **rayon 14px**, ombre portée à plusieurs couches
+  (`0 20px 24px rgba(25,25,25,0.05)`…), posée à (184, 294) pour une sélection à (104, 259, 64×19) — soit **35px sous
+  la sélection**, décalée vers la droite.
+- **Contenu, de haut en bas** :
+  1. **« Texte normal ›»** (le type du bloc, ouvre « Transformer en »)
+  2. **grille de 10 boutons de 20px, 2 rangées de 5, pas de 36px** : couleur (« A ») · gras · italique · souligné ·
+     effacer le format / lien · barré · code · équation · « … »
+  3. **« Commenter »** + un bouton de réaction (émoji) + un bouton « suggérer des modifications »
+  4. **« Skills »** (actions IA, liste défilante : Améliorer le style, Relire, Expliquer, Reformater…)
+  5. **« Modifier avec l'IA »**
+- **Bulles au survol des boutons** (avec leur raccourci) : Mettre en gras `⌘B` · Mettre en italique `⌘I` · Souligner
+  `⌘U` · Effacer le format `⌘⌥\` · Ajouter un lien `⌘K` · Barrer `⌘⇧X` ou `⌘⇧S` · Mettre au format code (chasse
+  fixe) `⌘E` · Marquer comme équation `⌘⇧E`. **Couleur et « … » n'ont pas de bulle.** (Concorde avec le registre des
+  raccourcis du code de Notion.)
+- **Menus ouverts par clic** :
+
+| Bouton | Ce qui s'ouvre |
+|---|---|
+| Texte normal | liste de **conversion** (220×603) : Texte, Titre 1 à 4, Page, Page dans, Liste à puces, Liste numérotée, Liste de tâches, Menu dépliant, Code, Citation, Encadré… |
+| Couleur « A » | menu (190×277) : « Récemment utilisé », **« Couleur du texte »** (10 pastilles), **« Couleur d'arrière-plan »** |
+| « … » | **le menu de bloc complet** (265×496 : Texte, Transformer en, Couleur, Copier le lien `⌘⌃L`, Dupliquer `⌘D`, Déplacer `⌘⇧P`, Supprimer, Commenter `⌘⇧M`, Suggérer `⌘⇧⌥X`…) — le même que la poignée |
+| Lien | sélecteur de page (330×191) : « Récentes » puis les pages ; champ de saisie d'adresse |
+| Réaction (émoji) | sélecteur d'émojis (408×356) : « Récents », « Personnes »… |
+| Commenter | aucune fenêtre repérée par mon relevé (champ de commentaire non capté) |
+| Suggérer des modifications | **n'ouvre pas de menu : active le mode suggestion de la page** (« Suggestions activées » en haut, bouton « Désactiver les suggestions »). Cliqué par erreur pendant ce test ; désactivé ensuite ; **plus cliqué par le script**. |
+
+- **Bascules** (un clic, puis annulation par ⌘Z avec contrôle) :
+
+| Bouton | Effet sur « Bloc test » |
+|---|---|
+| Gras | bascule : le texte était **déjà en gras** (reliquat de mon premier essai interrompu), le clic l'a retiré |
+| Italique | applique l'italique |
+| Souligné | applique le souligné |
+| Barré | applique le barré |
+| Code | applique la chasse fixe |
+| Équation | **convertit le texte en équation en ligne** (« 𝐵 𝑙 𝑜 𝑐 𝑡 𝑒 𝑠 𝑡 » en italique mathématique) et **la fenêtre de mise en forme disparaît** (remplacée par la bulle d'édition « Terminé ») |
+| Effacer le format | sans effet visible : le texte n'avait plus de format |
+
+  La fenêtre **reste affichée après chaque bascule** (sauf l'équation) : on peut enchaîner les formats sur la même
+  sélection. Après les annulations, la structure et le texte (« Bloc test », sans format) sont ceux de départ.
 
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 

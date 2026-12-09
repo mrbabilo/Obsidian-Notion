@@ -22,15 +22,18 @@ const ETAPES = [
   ['etat', 'relevé de départ', ['gestes.mjs', 'snap', 'etat-initial', SORTIE]],
   ['survol', 'survol automatique de chaque bloc', ['auto.mjs', 'survol', 'survol', d('survol')]],
   ['menus', 'menus de poignée par bloc (portage Craft Anything)', ['etats.mjs', d('menus'), '--par-bloc']],
-  ['fleche-ouvrir', 'flèche du titre dépliant : ouvrir', ['auto.mjs', 'clic', 'fleche-ouvrir', d('depliant'), 'Ouvrir']],
+  ['fleche-ouvrir', 'flèche du titre dépliant : ouvrir', ['auto.mjs', 'clic', 'fleche-ouvrir', d('depliant'), 'Ouvrir'], 'laisse-ouvert'],
   ['cmd-entree-1', '⌘Entrée : replier', ['auto.mjs', 'touche', 'cmd-entree-1', d('depliant'), '@depliant', 'Enter', 'Enter', '13', 'meta']],
-  ['cmd-entree-2', '⌘Entrée : déplier', ['auto.mjs', 'touche', 'cmd-entree-2', d('depliant'), '@depliant', 'Enter', 'Enter', '13', 'meta']],
+  ['cmd-entree-2', '⌘Entrée : déplier', ['auto.mjs', 'touche', 'cmd-entree-2', d('depliant'), '@depliant', 'Enter', 'Enter', '13', 'meta'], 'laisse-ouvert'],
   ['fleche-fermer', 'flèche du titre dépliant : fermer', ['auto.mjs', 'clic', 'fleche-fermer', d('depliant'), 'Fermer']],
   ['clavier-texte', 'clavier : texte, Titre 2, citation', ['scenarios.mjs', d('clavier-texte'), 'Bloc test,Titre 2,Citation', 'entree-fin,entree-milieu,retour-debut,maj-tab,dupliquer,monter,descendre,menu-bloc,echap,tab']],
   ['clavier-encadre', 'clavier : encadré, séparateur', ['scenarios.mjs', d('clavier-encadre'), '💡,@separateur']],
   ['glisser', 'glisser-déposer de la poignée', ['suite.mjs', d('glisser'), 'glisser', 'Bloc test', 'Titre 2']],
   ['saisie', 'saisie de déclencheurs', ['suite.mjs', d('saisie'), 'saisie']],
   ['cas', 'cas limites (AppFlowy, AFFiNE, registre Notion)', ['cas.mjs', d('cas')]],
+  ['navigation', 'menu de navigation à droite (mini-sommaire)', ['nav-toolbar.mjs', d('navigation'), 'nav']],
+  ['toolbar', 'menu de mise en forme du texte sur sélection', ['nav-toolbar.mjs', d('toolbar'), 'toolbar']],
+  ['menu-slash', 'dénombrement des blocs proposés par le menu slash', ['menu-slash.mjs', d('menu-slash')]],
   ['tous-blocs', 'création et mesure de chaque type de bloc', ['tous-blocs.mjs', d('tous-blocs'), LISTE]],
 ];
 
@@ -60,14 +63,15 @@ try {
   resume.structure = JSON.parse(reference);
   const dernier = resume.structure[resume.structure.length - 1];
   if (!dernier || dernier[0] !== 'text' || dernier[1] !== '') throw new Error('le dernier bloc de la page doit être un bloc texte vide (lancer avec --preparer sur une page vide)');
-  for (const [id, libelle, argv] of ETAPES) {
+  for (const [id, libelle, argv, option] of ETAPES) {
     if (filtre.length && !filtre.includes(id)) continue;
     const [script, ...reste] = argv;
     process.stdout.write(`▶ ${id} — ${libelle}… `);
     const r = lance([s(script), ...reste]);
     fs.writeFileSync(d(`${id}.log`), r.sortie);
     // Un titre dépliant laissé ouvert (⌘Z n'annule pas l'ouverture) est refermé avant le contrôle.
-    if (await page(`[...document.querySelectorAll('.notion-frame [aria-label="Fermer"][aria-expanded="true"]')].length`)) lance([s('auto.mjs'), 'clic', `${id}-refermer`, d('depliant'), 'Fermer']);
+    // (sauf pour les étapes de la séquence ouvrir → ⌘Entrée → ⌘Entrée → fermer, qui attendent l'état ouvert)
+    if (option !== 'laisse-ouvert' && await page(`[...document.querySelectorAll('.notion-frame [aria-label="Fermer"][aria-expanded="true"]')].length`)) lance([s('auto.mjs'), 'clic', `${id}-refermer`, d('depliant'), 'Fermer']);
     const conforme = JSON.stringify(await page(STRUCT)) === reference;
     resume.etapes.push({ id, libelle, code: r.code, duree: r.duree, pageConforme: conforme }); ecrire();
     console.log(`${r.code === 0 ? 'ok' : 'code ' + r.code} (${Math.round(r.duree / 1000)} s)${conforme ? '' : ' — PAGE MODIFIÉE'}`);
