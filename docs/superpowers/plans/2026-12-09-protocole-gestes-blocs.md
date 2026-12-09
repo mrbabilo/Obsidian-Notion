@@ -43,7 +43,14 @@ Une famille = une session courte, un rapport partiel, un commit.
 
 ## Livrables
 
-- [ ] 0. Script de lecture réutilisable (instantané avant/après + diff) dans l'outil jetable, testé sur un bloc texte ; page jetable propre
+- [x] 0. Script de lecture réutilisable (instantané avant/après + diff), testé sur un bloc texte le 2026-12-09 : repos stable (0 différence sur deux relevés), survol détecté (voir ci-dessous). Limite : pas de mesure de délai (deux relevés ne donnent pas la latence) ; un mode `watch` (relevés toutes les ~50 ms pendant un geste) reste à ajouter si le délai compte
+
+### Résultat du test de l'étape 0 (bloc texte, thème clair)
+
+Survol d'un bloc texte « Bloc test » (x=96, y=248, 550×40) : apparaissent **deux boutons à gauche du bloc**, opacité 1, absents du DOM au repos (donc montés au survol, pas un fondu d'opacité) :
+- « + » : aria « Cliquez pour ajouter un bloc en dessous… », x=44, y=256, 24×24 ;
+- poignée : aria « Faites glisser pour déplacer, cliquez pour ouvrir le menu », x=68, y=256, 18×24.
+Le menu de suggestions de page vide (« Premiers pas… », rect 565×243) a disparu dès la saisie de texte. Caret après saisie : offset 9, sélection réduite.
 - [ ] 1. Famille texte
 - [ ] 2. Famille listes
 - [ ] 3. Famille code et maths
