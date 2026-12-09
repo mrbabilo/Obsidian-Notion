@@ -43,7 +43,7 @@ import { blocAtomique } from "../poignees/bloc-atomique";
 import { t } from "../i18n";
 import { CLASSES_COULEURS, poserMarqueur, type CléCouleur } from "../couleurs/marqueur";
 import { planEnveloppement, planLien, type ContexteSelection, type PlanFormat } from "./mise-en-forme";
-import { positionToolbar } from "./position";
+import { côtéPalette, positionToolbar } from "./position";
 
 // ───────────────────────── Réglages ─────────────────────────
 
@@ -110,6 +110,32 @@ interface Boite {
 function dansBoite(cible: EventTarget | null, boite: HTMLElement): boolean {
 	const noeud = cible as Node | null;
 	return noeud !== null && typeof noeud.nodeType === "number" && boite.contains(noeud);
+}
+
+/**
+ * Le panneau de couleurs s'il est ouvert, remis en placement bas pour la mesure (une écriture de
+ * classe dans la lecture, nécessaire : le rectangle mesuré doit être celui du placement bas —
+ * le côté est re-tranché à l'écriture du cycle).
+ */
+function panneauOuvert(rangée: HTMLElement): HTMLElement | null {
+	const panneau = rangée.querySelector<HTMLElement>(".nf-toolbar__palette");
+	if (!panneau || panneau.hidden) return null;
+	panneau.classList.remove("nf-toolbar__palette--haut");
+	return panneau;
+}
+
+/** Tranche le côté du panneau ouvert (géométrie pure {@link côtéPalette}) et pose la classe qui le place. */
+function poserCôtéPalette(panneau: HTMLElement, rangée: HTMLElement, éditeur: { top: number; height: number }): void {
+	const rangéeRect = rangée.getBoundingClientRect();
+	const panneauRect = panneau.getBoundingClientRect();
+	// L'écart rangée→panneau est mesuré, pas déduit du CSS : il vaut ce que le thème pose vraiment.
+	const écart = panneauRect.top - rangéeRect.bottom;
+	const côté = côtéPalette(
+		panneauRect.bottom - éditeur.top,
+		rangéeRect.top - écart - panneauRect.height - éditeur.top,
+		éditeur.height,
+	);
+	panneau.classList.toggle("nf-toolbar__palette--haut", côté === "haut");
 }
 
 /** Dessine l'état : ouvre, replace ou ferme la toolbar au fil des transactions. */
@@ -273,10 +299,20 @@ class VueToolbar implements PluginValue {
 		return panneau;
 	}
 
-	/** Ouvre ou ferme la palette ; l'ouvrir referme l'autre état, la fermeture de la toolbar la retire. */
+	/**
+	 * Ouvre ou ferme la palette ; l'ouvrir referme l'autre état, la fermeture de la toolbar la
+	 * retire. Le côté d'ouverture (bas, ou au-dessus quand la rangée est posée bas) est tranché
+	 * par la mesure du cycle qui suit — {@link repositionner} le re-tranche à chaque défilement.
+	 */
 	private basculerPalette(): void {
 		const panneau = this.boite?.el.querySelector<HTMLElement>(".nf-toolbar__palette");
-		if (panneau) panneau.hidden = !panneau.hidden;
+		if (!panneau) return;
+		panneau.hidden = !panneau.hidden;
+		if (panneau.hidden) {
+			panneau.classList.remove("nf-toolbar__palette--haut");
+			return;
+		}
+		this.repositionner();
 	}
 
 	/**
@@ -335,6 +371,7 @@ class VueToolbar implements PluginValue {
 				à: vue.coordsAtPos(boite.plage.à),
 				éditeur: vue.scrollDOM.getBoundingClientRect(),
 				largeurToolbar: boite.el.offsetWidth,
+				palette: panneauOuvert(boite.el),
 			}),
 			write: (mesure) => {
 				if (this.boite !== boite) return; // fermée entre la demande et la mesure
@@ -355,6 +392,8 @@ class VueToolbar implements PluginValue {
 				const position = positionToolbar(rect, mesure.éditeur.height, mesure.largeurToolbar, mesure.éditeur.width);
 				boite.el.style.top = `${mesure.éditeur.top + position.top}px`;
 				boite.el.style.left = `${mesure.éditeur.left + position.left}px`;
+				// Le panneau ouvert suit la rangée : son côté est re-tranché sur les mêmes mesures.
+				if (mesure.palette) poserCôtéPalette(mesure.palette, boite.el, mesure.éditeur);
 			},
 		});
 	}

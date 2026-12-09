@@ -679,8 +679,10 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 	color: var(--text-normal);
 }
 
-/* La palette des 19 couleurs (bouton « palette ») : colonne sous la toolbar, un point de palette
- * et le libellé par entrée. Que des variables d'Obsidian (la palette Notion est plus haut). */
+/* La palette des 19 couleurs (bouton « palette ») : colonne sous la rangée — au-dessus quand la
+ * sélection est posée bas (classe posée par l'extension, côté tranché par `côtéPalette` sur des
+ * mesures réelles) ; un point de palette et le libellé par entrée. Que des variables d'Obsidian
+ * (la palette Notion est plus haut). */
 .nf-toolbar__palette {
 	position: absolute;
 	top: calc(100% + var(--size-2-2));
@@ -693,6 +695,12 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 	border-radius: var(--radius-m);
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-s);
+}
+
+/* Sélection posée bas : le panneau s'ouvre au-dessus de la rangée, même écart que vers le bas. */
+.nf-toolbar__palette--haut {
+	top: auto;
+	bottom: calc(100% + var(--size-2-2));
 }
 
 .nf-toolbar .nf-toolbar__couleur-item {

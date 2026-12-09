@@ -72,3 +72,21 @@ export function positionToolbar(
 	const leftPlafond = Math.max(leftPlancher, largeurEditor - largeurToolbar - MARGE_LATERALE);
 	return { top: borne(top, MARGE, crête), left: borne(centre, leftPlancher, leftPlafond) };
 }
+
+// ── Panneau de couleurs ─────────────────────────────────────────────────────────────────────────
+
+/** Côté d'ouverture du panneau de couleurs de la toolbar : « bas » sous la rangée, « haut » au-dessus. */
+export type CôtéPalette = "bas" | "haut";
+
+/**
+ * Côté du panneau pour une rangée posée dans une zone visible de `hauteurEditor` pixels (mêmes
+ * conventions que {@link positionToolbar} : coordonnées relatives à la zone). `basPanneau` est la
+ * position que prendrait le **bas** du panneau ouvert vers le bas, `hautPanneau` celle que prendrait
+ * son **haut** ouvert vers le haut. Vers le bas par défaut ; au-dessus seulement s'il déborde du
+ * bas **et** tient au-dessus ; sinon vers le bas (un éditeur trop petit ne le pousse pas hors d'un
+ * côté plutôt que de l'autre : rien de pire qu'avant le clamp, épinglé en réel le 2026-12-09).
+ */
+export function côtéPalette(basPanneau: number, hautPanneau: number, hauteurEditor: number): CôtéPalette {
+	if (basPanneau <= hauteurEditor - MARGE) return "bas";
+	return hautPanneau >= MARGE ? "haut" : "bas";
+}

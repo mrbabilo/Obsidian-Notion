@@ -136,6 +136,98 @@ describe("toolbar — ouverture au pointeur", () => {
 	});
 });
 
+describe("toolbar — le côté du panneau de couleurs (clamp bas)", () => {
+	/** Rectangle fixe d'un élément quelconque (jsdom n'a pas de mise en page). */
+	function fixerRect(el: HTMLElement, rectangle: { left: number; top: number; right: number; bottom: number }): void {
+		el.getBoundingClientRect = () =>
+			({ ...rectangle, width: rectangle.right - rectangle.left, height: rectangle.bottom - rectangle.top, x: rectangle.left, y: rectangle.top, toJSON: () => ({}) }) as DOMRect;
+	}
+
+	/** Le panneau de couleurs de la toolbar de cet éditeur. */
+	function panneauDe(vue: EditorView): HTMLElement {
+		const panneau = toolbar(vue)?.querySelector<HTMLElement>(".nf-toolbar__palette");
+		if (!panneau) throw new Error("palette absente");
+		return panneau;
+	}
+
+	it("rangée posée bas : la palette s'ouvre au-dessus de la rangée (classe --haut)", async () => {
+		const vue = creer("Premier\nDeuxième");
+		fixerEditeur(vue);
+		// Sélection près du bas de la zone visible (éditeur 100→700) : la rangée est posée au-dessus.
+		vue.coordsAtPos = () => ({ left: 150, right: 210, top: 660, bottom: 680 });
+		sélectionner(vue, 0, 7);
+		const boite = await placée(vue);
+		fixerRect(boite, { left: 50, top: 620, right: 250, bottom: 652 });
+		const panneau = panneauDe(vue);
+		// Le panneau mesuré en placement bas déborderait du bas (bas relatif : 888 > 592) ;
+		// retourné, son haut tient (184 ≥ 8).
+		fixerRect(panneau, { left: 50, top: 660, right: 230, bottom: 988 });
+		expect(panneau.hidden).toBe(true);
+		bouton(vue, ".nf-toolbar__couleur").click();
+		await attendreMesure(vue);
+		expect(panneau.hidden).toBe(false);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(true);
+	});
+
+	it("rangée posée haut : la palette reste sous la rangée (pas de classe)", async () => {
+		const vue = creer("Premier\nDeuxième");
+		fixerEditeur(vue);
+		vue.coordsAtPos = () => ({ left: 150, right: 210, top: 120, bottom: 140 });
+		sélectionner(vue, 0, 7);
+		const boite = await placée(vue);
+		fixerRect(boite, { left: 50, top: 248, right: 248, bottom: 280 });
+		const panneau = panneauDe(vue);
+		fixerRect(panneau, { left: 50, top: 288, right: 228, bottom: 616 });
+		bouton(vue, ".nf-toolbar__couleur").click();
+		await attendreMesure(vue);
+		expect(panneau.hidden).toBe(false);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(false);
+	});
+
+	it("refermer retire la classe ; rouvrir re-tranche le côté", async () => {
+		const vue = creer("Premier\nDeuxième");
+		fixerEditeur(vue);
+		vue.coordsAtPos = () => ({ left: 150, right: 210, top: 660, bottom: 680 });
+		sélectionner(vue, 0, 7);
+		const boite = await placée(vue);
+		fixerRect(boite, { left: 50, top: 620, right: 250, bottom: 652 });
+		const panneau = panneauDe(vue);
+		fixerRect(panneau, { left: 50, top: 660, right: 230, bottom: 988 });
+		const couleur = bouton(vue, ".nf-toolbar__couleur");
+		couleur.click();
+		await attendreMesure(vue);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(true);
+		couleur.click();
+		expect(panneau.hidden).toBe(true);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(false);
+		couleur.click();
+		await attendreMesure(vue);
+		expect(panneau.hidden).toBe(false);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(true);
+	});
+
+	it("un défilement qui dépose la rangée bas re-tranche le côté (mise à jour sans sélection neuve)", async () => {
+		const vue = creer("Premier\nDeuxième");
+		fixerEditeur(vue);
+		vue.coordsAtPos = () => ({ left: 150, right: 210, top: 120, bottom: 140 });
+		sélectionner(vue, 0, 7);
+		const boite = await placée(vue);
+		fixerRect(boite, { left: 50, top: 248, right: 248, bottom: 280 });
+		const panneau = panneauDe(vue);
+		fixerRect(panneau, { left: 50, top: 288, right: 228, bottom: 616 });
+		bouton(vue, ".nf-toolbar__couleur").click();
+		await attendreMesure(vue);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(false);
+		// Le contenu a défilé : la même sélection est rendue près du bas, la rangée la suit.
+		vue.coordsAtPos = () => ({ left: 150, right: 210, top: 660, bottom: 680 });
+		fixerRect(boite, { left: 50, top: 620, right: 250, bottom: 652 });
+		fixerRect(panneau, { left: 50, top: 660, right: 230, bottom: 988 });
+		vue.dispatch({});
+		await placée(vue);
+		expect(panneau.classList.contains("nf-toolbar__palette--haut")).toBe(true);
+	});
+});
+
 describe("toolbar — les boutons appliquent réellement la mise en forme", () => {
 	it("gras : ** autour de la sélection, sélection résultante sur le texte seul, toolbar refermée", () => {
 		const vue = creer("Premier\nDeuxième");

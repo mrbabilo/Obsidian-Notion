@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HAUTEUR_TOOLBAR, MARGE, MARGE_LATERALE, positionToolbar } from "../../src/toolbar/position";
+import { côtéPalette, HAUTEUR_TOOLBAR, MARGE, MARGE_LATERALE, positionToolbar } from "../../src/toolbar/position";
 
 /*
  * Géométrie de la toolbar, écrite à partir de l'idée seule (« au-dessus de la sélection, en dessous
@@ -115,6 +115,46 @@ describe("positionToolbar", () => {
 				expect(resultat.top).toBeLessThanOrEqual(600 - HAUTEUR_TOOLBAR - MARGE);
 				expect(resultat.left).toBeGreaterThanOrEqual(MARGE_LATERALE);
 				expect(resultat.left).toBeLessThanOrEqual(900 - 180 - MARGE_LATERALE);
+			}
+		}
+	});
+});
+
+/*
+ * Côté d'ouverture du panneau de couleurs (clamp bas, épinglé en réel le 2026-12-09 : le panneau
+ * de 328 px débordait de la zone visible quand la rangée était posée bas). Mêmes conventions que
+ * `positionToolbar` : coordonnées relatives à la zone visible de l'éditeur (600 px ici).
+ */
+describe("côtéPalette", () => {
+	it("tient sous la rangée : ouvert vers le bas", () => {
+		expect(côtéPalette(500, 164, 600)).toBe("bas");
+	});
+
+	it("déborde du bas et tient au-dessus : ouvert vers le haut", () => {
+		expect(côtéPalette(768, 164, 600)).toBe("haut");
+	});
+
+	it("ni dessous ni dessus (éditeur trop petit) : vers le bas, rien de pire qu'avant le clamp", () => {
+		expect(côtéPalette(700, -50, 600)).toBe("bas");
+	});
+
+	it("aux bornes : le bas garde l'égalité, le haut l'emporte dès qu'il tient à la marge", () => {
+		expect(côtéPalette(600 - MARGE, 164, 600)).toBe("bas"); // exactement la place : vers le bas
+		expect(côtéPalette(600 - MARGE + 1, 200, 600)).toBe("haut"); // un pixel de trop : retourne
+		expect(côtéPalette(600, MARGE, 600)).toBe("haut"); // le haut tient pile à la marge
+		expect(côtéPalette(600, MARGE - 1, 600)).toBe("bas"); // pas tout à fait : reste en bas
+	});
+
+	it("n'ouvre vers le haut que si le bas déborde ET le haut tient (invariant exhaustif)", () => {
+		for (let bas = -100; bas <= 900; bas += 37) {
+			for (let haut = -100; haut <= 500; haut += 41) {
+				const côté = côtéPalette(bas, haut, 600);
+				if (côté === "haut") {
+					expect(bas).toBeGreaterThan(600 - MARGE);
+					expect(haut).toBeGreaterThanOrEqual(MARGE);
+				} else {
+					expect(bas <= 600 - MARGE || haut < MARGE).toBe(true);
+				}
 			}
 		}
 	});
