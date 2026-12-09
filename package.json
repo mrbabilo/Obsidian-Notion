@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-notion",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Notion Flow — plugin Obsidian d'édition fluide façon Notion : menu slash, poignées de blocs, blocs stylés.",
 	"main": "main.js",
 	"type": "module",
