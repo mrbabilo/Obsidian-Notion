@@ -1,13 +1,14 @@
 // Relevés automatisés d'une page Notion (CDP, port 9222) — page jetable de l'auteur uniquement.
 //   node auto.mjs watch <etiquette> <dossier> <secondes>   -> relève en continu (LECTURE SEULE), journal des changements horodatés
 //   node auto.mjs survol <etiquette> <dossier>             -> déplace la souris sur chaque bloc visible, mesure boutons et délai d'apparition
+//   node auto.mjs touche <etiquette> <dossier> <cible> <key> <code> <vk> <mods>  -> clique dans le texte de la cible (`@depliant` = le titre dépliant, sinon début du texte du bloc) puis UNE frappe (mods : meta,shift,ctrl,alt ou -)
 //   node auto.mjs clic <etiquette> <dossier> <aria-label>  -> UN clic gauche sur l'unique bouton (role=button) portant ce libellé exact, avant/après
 // ATTENTION : ne jamais poser la souris sur un bord (le bord gauche ouvre la barre latérale de Notion) ; le point de repos est au centre.
 // `watch` n'envoie aucun événement. `survol` envoie UNIQUEMENT des déplacements de souris (Input.dispatchMouseEvent mouseMoved),
 // jamais de clic ni de frappe. `clic` envoie un seul clic sur un bouton nommé (refuse s'il y a 0 ou plusieurs correspondances). Arrêt : Ctrl+C.
 import fs from 'node:fs';
 
-const [, , commande, etiquette, dossier, arg3] = process.argv;
+const [, , commande, etiquette, dossier, arg3, argKey, argCode, argVk, argMods] = process.argv;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 async function ouvre() {
@@ -106,8 +107,32 @@ try {
     console.log(JSON.stringify({ ...out, blocsAvant: undefined, blocsApres: undefined }));
     const mv = (a, b) => b.map((x, i) => [x[0], a[i] ? x[1][1] - a[i][1][1] : null, a[i] ? x[1][3] - a[i][1][3] : null]);
     console.log('blocs (texte, Δy, Δh) :', JSON.stringify(mv(avant.blocs, apres.blocs).filter(b => b[1] || b[2])));
+  } else if (commande === 'touche') {
+    const mods = (argMods || '-').split(',').reduce((m, x) => m | ({ alt: 1, ctrl: 2, meta: 4, shift: 8 }[x] || 0), 0);
+    const pos = await evalue(`(() => { const cible = ${JSON.stringify(arg3)}; const blocs = [...document.querySelectorAll('.notion-frame [data-block-id]')].filter(b => { const q = b.getBoundingClientRect(); return q.width > 300 && q.x >= 90 && q.height > 0; });
+      const b = cible === '@depliant' ? blocs.filter(x => x.querySelector('[aria-expanded]')) : blocs.filter(x => (x.innerText || '').trim().startsWith(cible));
+      if (b.length !== 1) return { erreur: b.length + ' bloc(s) pour ' + cible };
+      const t = b[0].querySelector('h1,h2,h3,h4,h5') || b[0].querySelector('[contenteditable]') || b[0]; const q = t.getBoundingClientRect(); return { x: Math.round(q.x + 10), y: Math.round(q.y + q.height / 2) }; })()`);
+    if (pos.erreur) throw new Error(pos.erreur);
+    const avant = await evalue(ETAT);
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pos.x, y: pos.y, button: 'none', buttons: 0 }); await pause(150);
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: pos.x, y: pos.y, button: 'left', buttons: 1, clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pos.x, y: pos.y, button: 'left', buttons: 0, clickCount: 1 });
+    await pause(300);
+    const focus = await evalue(ETAT);
+    const vk = Number(argVk || 0), texte = argKey.length === 1 ? argKey : undefined;
+    await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: argKey, code: argCode, windowsVirtualKeyCode: vk, modifiers: mods });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: argKey, code: argCode, windowsVirtualKeyCode: vk, modifiers: mods });
+    const t0 = Date.now(); let apres = focus;
+    for (;;) { apres = await evalue(ETAT); if (JSON.stringify(apres.fleches) !== JSON.stringify(focus.fleches) || JSON.stringify(apres.blocs) !== JSON.stringify(focus.blocs) || Date.now() - t0 > 1500) break; await pause(20); }
+    const delai = Date.now() - t0; await pause(300); apres = await evalue(ETAT);
+    const out = { touche: `${argMods || '-'}+${argKey}`, clicTexte: pos, caretAvantFrappe: focus.caret, actifAvantFrappe: focus.actif, delaiChangementMs: delai, changementsApresFrappe: diffEtat(focus, apres), flechesAvantFrappe: focus.fleches, flechesApres: apres.fleches, caretApres: apres.caret };
+    fs.writeFileSync(`${dossier}/${etiquette}.json`, JSON.stringify({ ...out, blocsAvant: focus.blocs, blocsApres: apres.blocs }, null, 1));
+    console.log(JSON.stringify(out));
+    const mv = (a, b) => b.map((x, i) => [x[0], a[i] ? x[1][1] - a[i][1][1] : null, a[i] ? x[1][3] - a[i][1][3] : null]);
+    console.log('blocs (texte, Δy, Δh) :', JSON.stringify(mv(focus.blocs, apres.blocs).filter(b => b[1] || b[2])));
   } else {
-    console.log('usage : watch <etiquette> <dossier> <secondes> | survol <etiquette> <dossier> | clic <etiquette> <dossier> <aria-label>');
+    console.log('usage : watch <etiquette> <dossier> <secondes> | survol <etiquette> <dossier> | clic <etiquette> <dossier> <aria-label> | touche <etiquette> <dossier> <cible> <key> <code> <vk> <mods>');
   }
   ferme();
 } catch (e) {

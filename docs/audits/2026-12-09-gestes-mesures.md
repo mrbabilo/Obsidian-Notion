@@ -96,6 +96,27 @@ Le clic aller-retour laisse la page dans son état de départ. Le changement d'�
 hauteur : le bloc passe d'une valeur à l'autre sans intermédiaire relevé). Le clic automatique
 est donc fiable pour les boutons ; le clavier (⌘Entrée, Tab, Entrée) reste à valider.
 
+## Clavier automatisé (`scripts/etude-gestes/auto.mjs touche`) — ⌘Entrée validé
+
+Accord de l'auteur pour un clic dans le texte du titre puis **une frappe avec modificateur**
+(CDP `rawKeyDown` + `keyUp`, `modifiers` = 4 pour ⌘). Test sur le titre dépliant : **même
+résultat que la frappe manuelle**.
+
+| Départ | Geste | Résultat | Délai |
+|---|---|---|---|
+| Déplié (« Fermer »/`true`), caret dans le texte du titre | ⌘Entrée | **Replie** : « Ouvrir »/`false`, bloc −40px, blocs dessous −40px | 2 ms |
+| Replié (« Ouvrir »/`false`), caret dans le texte du titre | ⌘Entrée | **Déplie** : « Fermer »/`true`, bloc +40px, message de menu vide, blocs dessous +40px | 2 ms |
+
+⌘Entrée est donc une **bascule symétrique** (la question « déplie-t-il et replie-t-il ? » est
+tranchée : les deux). La frappe d'une touche non imprimable avec modificateur fonctionne par CDP.
+
+**Un faux départ à ne pas refaire** : un premier essai a échoué parce que le script cliquait
+**sur la flèche** (le sélecteur prenait le premier élément éditable du bloc, avant le titre) et
+non dans le texte ; le clic a replié le titre et la frappe est partie sur le bouton, sans
+effet. Ce n'était pas une limite du clavier CDP ; le script cible maintenant d'abord la balise
+de titre. Pour tout geste clavier, **vérifier que le caret est dans le bon élément** avant la
+frappe (le script l'enregistre : `caretAvantFrappe`, `actifAvantFrappe`).
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro
