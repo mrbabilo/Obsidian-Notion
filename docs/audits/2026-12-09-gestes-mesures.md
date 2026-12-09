@@ -80,6 +80,22 @@ méthode automatique est donc fiable pour le survol.
   ils s'alignent sur le bloc entier (82px, padding du cadre), pas sur le texte intérieur —
   **différent des titres** ; à garder pour les poignées du plugin.
 
+## Clic automatisé (`scripts/etude-gestes/auto.mjs clic`) — validé sur la flèche du titre dépliant
+
+Accord de l'auteur pour **un clic gauche sur un bouton nommé** (le script refuse s'il y a 0 ou
+plusieurs correspondances). Test sur la flèche du Titre 1 dépliant, **résultat identique au clic
+manuel** de l'auteur :
+
+| Clic | Flèche avant → après | Bloc | Blocs en dessous | Délai | Élément actif |
+|---|---|---|---|---|---|
+| « Ouvrir » (x=116, y=595) | « Ouvrir »/`false` → « Fermer »/`true` | +40px de haut (message de menu vide) | +40px | 2 ms | le bouton (« Fermer ») |
+| « Fermer » | « Fermer »/`true` → « Ouvrir »/`false` | −40px | −40px | 9 ms | le bouton (« Ouvrir ») |
+
+Le clic aller-retour laisse la page dans son état de départ. Le changement d'état est
+**quasi instantané** (2 à 9 ms à partir de l'événement, sans animation mesurable sur la
+hauteur : le bloc passe d'une valeur à l'autre sans intermédiaire relevé). Le clic automatique
+est donc fiable pour les boutons ; le clavier (⌘Entrée, Tab, Entrée) reste à valider.
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro

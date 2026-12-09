@@ -1,9 +1,10 @@
 // Relevés automatisés d'une page Notion (CDP, port 9222) — page jetable de l'auteur uniquement.
 //   node auto.mjs watch <etiquette> <dossier> <secondes>   -> relève en continu (LECTURE SEULE), journal des changements horodatés
 //   node auto.mjs survol <etiquette> <dossier>             -> déplace la souris sur chaque bloc visible, mesure boutons et délai d'apparition
+//   node auto.mjs clic <etiquette> <dossier> <aria-label>  -> UN clic gauche sur l'unique bouton (role=button) portant ce libellé exact, avant/après
 // ATTENTION : ne jamais poser la souris sur un bord (le bord gauche ouvre la barre latérale de Notion) ; le point de repos est au centre.
 // `watch` n'envoie aucun événement. `survol` envoie UNIQUEMENT des déplacements de souris (Input.dispatchMouseEvent mouseMoved),
-// jamais de clic ni de frappe. Arrêt : Ctrl+C.
+// jamais de clic ni de frappe. `clic` envoie un seul clic sur un bouton nommé (refuse s'il y a 0 ou plusieurs correspondances). Arrêt : Ctrl+C.
 import fs from 'node:fs';
 
 const [, , commande, etiquette, dossier, arg3] = process.argv;
@@ -87,8 +88,26 @@ try {
     fs.writeFileSync(`${dossier}/${etiquette}.json`, JSON.stringify(resultats, null, 1));
     console.log(`point de repos : (${pointRepos.x}, ${pointRepos.y}) ; barre latérale vue ouverte ${barreOuverteVue} fois sur ${resultats.length}`);
     console.log(`fini : ${resultats.length} bloc(s) → ${dossier}/${etiquette}.json`);
+  } else if (commande === 'clic') {
+    const libelle = arg3;
+    if (!libelle) throw new Error('libellé aria manquant');
+    const cibles = await evalue(`[...document.querySelectorAll('.notion-frame [role="button"]')].filter(e => e.getAttribute('aria-label') === ${JSON.stringify(libelle)} && e.getBoundingClientRect().width > 0).map(e => { const q = e.getBoundingClientRect(); return [Math.round(q.x + q.width / 2), Math.round(q.y + q.height / 2)]; })`);
+    if (cibles.length !== 1) throw new Error(`« ${libelle} » : ${cibles.length} correspondance(s), un seul clic autorisé sur exactement 1`);
+    const [cx, cy] = cibles[0];
+    const avant = await evalue(ETAT);
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy, button: 'none', buttons: 0 }); await pause(150);
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', buttons: 1, clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx, y: cy, button: 'left', buttons: 0, clickCount: 1 });
+    const t0 = Date.now(); let apres = avant;
+    for (;;) { apres = await evalue(ETAT); if (JSON.stringify(apres.fleches) !== JSON.stringify(avant.fleches) || Date.now() - t0 > 1500) break; await pause(20); }
+    const delai = Date.now() - t0; await pause(400); apres = await evalue(ETAT);
+    const out = { clic: libelle, position: [cx, cy], delaiChangementMs: delai, changements: diffEtat(avant, apres), flechesAvant: avant.fleches, flechesApres: apres.fleches, blocsAvant: avant.blocs, blocsApres: apres.blocs, actifApres: apres.actif, caretApres: apres.caret };
+    fs.writeFileSync(`${dossier}/${etiquette}.json`, JSON.stringify(out, null, 1));
+    console.log(JSON.stringify({ ...out, blocsAvant: undefined, blocsApres: undefined }));
+    const mv = (a, b) => b.map((x, i) => [x[0], a[i] ? x[1][1] - a[i][1][1] : null, a[i] ? x[1][3] - a[i][1][3] : null]);
+    console.log('blocs (texte, Δy, Δh) :', JSON.stringify(mv(avant.blocs, apres.blocs).filter(b => b[1] || b[2])));
   } else {
-    console.log('usage : watch <etiquette> <dossier> <secondes> | survol <etiquette> <dossier>');
+    console.log('usage : watch <etiquette> <dossier> <secondes> | survol <etiquette> <dossier> | clic <etiquette> <dossier> <aria-label>');
   }
   ferme();
 } catch (e) {
