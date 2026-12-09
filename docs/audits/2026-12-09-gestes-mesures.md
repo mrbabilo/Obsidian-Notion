@@ -17,6 +17,7 @@ Seuls les gestes **réellement observés** figurent ici ; ce qui n'est pas list�
 | Titre 2 (h3) | Survol | Mêmes deux boutons à gauche, opacité 1, relevé stable à 0,4 s ; aucun menu flottant | « + » x=44, y=399, 24×24 ; poignée x=68, y=399, 18×24 ; bloc x=96, y=367, 550×67 (24px/31,2px) ; **décalage y = +32** |
 | Titre 3 (h4) | Survol | Mêmes deux boutons, opacité 1, stable, aucun menu flottant | « + » x=44, y=459, 24×24 ; poignée x=68, y=459, 18×24 ; bloc x=96, y=434, 550×58 (20px/26px) ; décalage y = +25 |
 | Titre 4 (h5) | Survol (relevé 2 : survol réel, élément survolé `H5`) | Mêmes deux boutons, opacité 1, stable | « + » x=44, y=512, 24×24 ; poignée x=68, y=512, 18×24 ; bloc x=96, y=492, 550×51 (18px/23,4px) ; décalage y = +20. **Prédit par la règle avant la mesure** : 18 + 2 + (23,4 − 24)/2 = 19,7 → mesuré 20 ✓. **Deux relevés, mêmes valeurs** : au premier, aucun élément n'avait `:hover` alors que les boutons restaient montés ; au second (survol réel confirmé) les valeurs sont identiques. Ce que le premier relevé suggère — les boutons restent montés après la sortie du pointeur — **reste à confirmer par un geste dédié** |
+| Tous les blocs de texte (capture de l'auteur, Titre 4) | Pointeur **dans la gouttière à gauche des boutons**, à la hauteur du bloc | « + » et poignée **restent affichés** : la zone de survol couvre toute la largeur de la rangée du bloc, gouttière comprise, pas seulement le texte | capture : curseur en I à gauche du « + », boutons visibles ; observation de l'auteur « les boutons restent affichés sur toute la largeur du bloc ». **Résout la réserve du relevé Titre 4** : ce relevé sans `:hover` correspondait à un pointeur dans la gouttière, hors de la boîte du bloc |
 | Page (capture) | Au repos, à droite du contenu | Mini-sommaire de traits horizontaux (un par titre, le titre courant plus foncé), x≈1365-1395 sur la capture | **vu sur capture seulement**, aucun élément DOM nommé « table des matières » retrouvé : à relever |
 | Titre de la page (h1) | Saisie du titre | L'adresse de la page change : le titre devient un segment du chemin | `…/p/babilosapiens/Titre-de-la-page-4319fa09…` (avant : sans titre) |
 
@@ -36,6 +37,21 @@ l'élément de texte dans le bloc + 2px (padding du texte) + (interligne − 24p
 Les quatre valeurs calculées retombent sur les mesures (à l'arrondi près). Les marges propres
 du bloc et de l'élément de titre sont nulles (0px) : le décalage vient de la structure
 interne du bloc (haut du texte à 22-30px), pas d'une marge.
+
+## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
+
+La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro
+taille aux niveaux intermédiaires) rattaché au conteneur principal (757×818, `position:
+relative`, seul ancêtre en `:hover`). Aucun ancêtre de la poignée n'occupe la largeur de la
+rangée. Avec l'observation de l'auteur (boutons visibles pointeur dans la gouttière) et le
+constat Craft du jour (survol délégué à la racine `#notion-app`, pas d'écouteur par bloc),
+cela indique que **l'affichage suit la position verticale du pointeur sur toute la largeur**,
+et non l'entrée dans la boîte du bloc. **Déduction, non prouvée par le code** : à confirmer en
+sortant le pointeur par le haut, le bas et le côté droit du bloc.
+
+Pour le plugin : une zone de survol limitée à la boîte du texte donnerait des boutons qui
+disparaissent quand le pointeur va vers eux (la gouttière est à gauche du bloc) ; il faut
+étendre la zone à la rangée entière, gouttière comprise.
 
 ## Mesures de mise en forme associées (même page, thème clair)
 
