@@ -66,6 +66,13 @@ Le menu de suggestions de page vide (« Premiers pas… », rect 565×243) a dis
 - [ ] 6. Famille structure
 - [ ] 7. Famille intégrations et IA (passe légère)
 - [ ] 8. Rapport consolidé `docs/audits/2026-12-09-gestes-mesures.md` : matrice bloc × geste, écarts avec nos poignées/slash/toolbar v1, candidats v1.x ; CHANGELOG ; passation
+  - État au soir du 2026-12-09 : le rapport existe et est alimenté (59 types créés-mesurés + 32 intégrations = 86/109,
+    dénombrement du menu slash 109 + 1, navigation à droite, fenêtre de mise en forme) ; CHANGELOG et passation faits.
+  - Familles 2 à 7 non faites en tant que telles ; les 23 types exclus (bases, pages, IA) non créés : `exclus.mjs`
+    porte un bandeau NE PAS LANCER (frein d'annulation à poser) et la page de test est à reconstruire
+    (voir `.remember/remember.md`).
+  - Les cases 1 et 8 restent ouvertes (sous-menu « Transformer en », copier/coller, clic droit, sélection multiple,
+    matrice complète).
 
 ## Questions à valider par l'auteur
 
