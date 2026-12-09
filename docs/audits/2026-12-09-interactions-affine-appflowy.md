@@ -57,7 +57,70 @@ d'AppFlowy ne s'appliquent pas à CodeMirror ; les raccourcis markdown de bloc e
 natifs dans Obsidian ; et sur `>`, Notion (dépliant) et les deux autres (citation) divergent : le
 plugin suit Notion.
 
-## 3. Limites
+## 3. Cas limites joués sur Notion (`scripts/etude-gestes/cas.mjs`)
+
+41 cas tirés des tests d'appflowy-editor (65 fichiers, 328 tests lus : seuls les intitulés et
+les situations sont repris), des gestionnaires clavier d'AFFiNE et du registre de Notion.
+Chaque cas prépare un contexte par frappes dans le dernier bloc de la page, joue **un** geste,
+relève, puis annule (⌘Z, contrôle après chaque annulation). **41 cas joués, 41 restaurés,
+structure finale identique** à l'initiale. Bruts : `checks/notion-web-app/gestes/cas-1/cas.json`.
+
+### 3.1 Listes, texte, titres
+
+| Cas (source) | Résultat Notion |
+|---|---|
+| Entrée sur une puce vide (AF) | **sort de la liste** : bloc texte |
+| Entrée sur une puce imbriquée vide (AF) | **remonte d'un niveau** (puce à la racine), ne sort pas de la liste |
+| Entrée sur une tâche vide (AF) | sort de la liste : texte |
+| Tab sur la 2e puce (AF) | devient **enfant** de la 1re, **+32px** (x=128) |
+| Maj+Tab sur la puce imbriquée (AF) | revient à la racine |
+| Retour arrière au début d'une puce imbriquée (AF) | devient du **texte**, **reste imbriquée** (x=128) |
+| Retour arrière au début d'une puce (AF) | devient du texte |
+| Tab sur un texte sous un texte (AF) | **imbrique le texte** (+30px, x=126) : Notion autorise les enfants sous un texte |
+| Maj+Tab sur ce texte | revient à la racine |
+| `1. a` Entrée puis `b` (AF) | l'élément 2 reste numéroté |
+| `- a` + Début + `[] ` (AF) | la puce **devient une tâche** |
+| `- a` + Début + `# ` (AF) | la puce **devient un Titre 1** |
+| `# ` au milieu d'un texte (AF) | **aucune conversion** (« a# bc ») |
+| Retour arrière au début d'un Titre 1 (AFF) | le texte **fusionne avec le bloc de texte précédent en sautant le séparateur** (ici, l'enfant de l'encadré) — ni conversion en texte (AFFiNE), ni fusion avec le séparateur |
+| Maj+Entrée dans un texte / une citation | saut de ligne **dans** le bloc |
+| ⌘Entrée dans une citation (AFF) | **aucun effet** visible |
+| ⌘Entrée dans une tâche (N) | **coche** la tâche |
+| `a` + Échap + Retour arrière (N, AF) | Échap sélectionne le bloc, Retour arrière le **supprime** |
+| ⌘A dans un bloc (N) | le caret disparaît (sélection du bloc, non détectée par le relevé) |
+
+### 3.2 Saisie : ce que Notion fait et ne fait pas
+
+| Saisie | AFFiNE / AppFlowy | Notion |
+|---|---|---|
+| `* ` | puce | **puce** ✓ |
+| `[x] ` | tâche cochée | **tâche cochée** ✓ |
+| `--` | — (AppFlowy) | **—** ✓ |
+| `->` / `=>` | → / ⇒ (AppFlowy) | **→ / ⇒** ✓ |
+| `**gras** `, `*it* `, `` `co` `` + espace | gras, italique, code | **gras, italique, code** ✓ |
+| Sélection + ⌘B / ⌘E / ⌘⇧S / ⌘⇧H | — | gras / code / barré / surligné ✓ |
+| Sélection + ⌘K | — | menu de lien (« Récentes », pages) ✓ |
+| Sélection + ⌘⇧E | — | **équation en ligne** (𝑎𝑏𝑐) + bulle d'édition « Terminé » ✓ |
+
+### 3.3 Fonctions présentes dans AFFiNE ou AppFlowy, **absentes de Notion** (mesuré)
+
+| Fonction | Chez | Notion |
+|---|---|---|
+| Séparateur par `***` ou `___` | AFFiNE, AppFlowy | reste du texte (seul `---` marche) |
+| Tâche par `-[] ` | AppFlowy | reste du texte |
+| Langage du bloc de code par ```` ```js ```` | AFFiNE | crée le bloc de code, mais **« js » devient du contenu**, pas le langage |
+| Barré par `~~ba~~ ` | AFFiNE | reste du texte |
+| Lien par `[t](url) ` | AFFiNE | reste du texte |
+| Liste numérotée commençant à 3 par `3. ` | AppFlowy | reste du texte (`1. ` marche) — **à confirmer** sur un bloc vide hors liste |
+| ⌘Entrée dans une citation = saut de ligne | AFFiNE | aucun effet (Maj+Entrée le fait) |
+| Retour arrière au début d'un titre = conversion en texte | AFFiNE | fusion avec le bloc de texte précédent |
+
+**Pour Notion Flow** : la plupart de ces écritures sont du **Markdown standard** (`***`, `___`,
+`~~barré~~`, `[t](url)`, ```` ```js ````, `3.`) qu'Obsidian comprend déjà. Le plugin les a donc sans
+rien faire, et fait mieux que Notion sur ces points. Le seul vrai sujet est la **cohérence** : notre
+menu slash et nos poignées ne doivent pas les casser.
+
+## 4. Limites
 
 - Lecture statique : les comportements d'AFFiNE et d'AppFlowy n'ont pas été exécutés ni mesurés.
 - La table de hauteurs d'AFFiNE et ses marges sont des constantes lues, pas des mesures à l'écran.
