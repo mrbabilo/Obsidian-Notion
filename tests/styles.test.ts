@@ -125,10 +125,27 @@ describe("styles.css — poignées de blocs (tâche 9)", () => {
 		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees .nf-poignees__bouton:focus-visible"))).toBe(true);
 	});
 
-	it("ne décale pas le texte : le conteneur est un bloc de hauteur nulle, les boutons sont absolus", () => {
+	it("la boîte du conteneur couvre ses deux boutons (rognage `contain: paint` de l'hôte), décalée dans la marge par un `left` relatif (l'hôte annule les marges des enfants de `.cm-content`), boutons absolus dedans", () => {
 		expect(declarationDe(".nf-poignees")).toMatch(/display:\s*block/);
-		expect(declarationDe(".nf-poignees")).toMatch(/height:\s*0/);
+		expect(declarationDe(".nf-poignees")).toMatch(/height:\s*var\(--size-4-5\)/);
+		expect(declarationDe(".nf-poignees")).toMatch(/left:\s*calc\(-1 \* var\(--size-4-8\) - var\(--size-4-1\)\)/);
+		expect(declarationDe(".nf-poignees")).toMatch(/position:\s*relative/);
 		expect(declarationDe(".nf-poignees .nf-poignees__bouton")).toMatch(/position:\s*absolute/);
+		expect(declarationDe(".nf-poignees__plus")).toMatch(/left:\s*0/);
+		expect(declarationDe(".nf-poignees__actions")).toMatch(/left:\s*var\(--size-4-5\)/);
+	});
+
+	it("reprend la main sur la bordure système des boutons (la règle de l'hôte à trois `:not` vaut 0,3,1 : la classe du bouton est triplée, 0,4,0)", () => {
+		const groupe = regles.find((r) =>
+			r.selecteurs.some((s) => s === ".nf-poignees .nf-poignees__bouton.nf-poignees__bouton.nf-poignees__bouton"),
+		);
+		if (!groupe) throw new Error("la règle de bordure triplée a disparu");
+		const selecteurs = groupe.selecteurs.join(", ");
+		expect(selecteurs).toContain(".nf-toolbar .nf-toolbar__bouton.nf-toolbar__bouton.nf-toolbar__bouton");
+		expect(selecteurs).toContain(".nf-toolbar .nf-toolbar__couleur-item.nf-toolbar__couleur-item.nf-toolbar__couleur-item");
+		expect(selecteurs).toContain(".nf-slash .nf-slash__fermer.nf-slash__fermer.nf-slash__fermer");
+		expect(groupe.declarations).toMatch(/border:\s*none/);
+		expect(groupe.declarations).toMatch(/box-shadow:\s*none/);
 	});
 
 	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
@@ -236,8 +253,8 @@ describe("styles.css — drag de blocs (tâche 10)", () => {
 	const declarationDe = (classe: string): string =>
 		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
 
-	it("style le curseur, le bloc suivi, l'indicateur de dépôt et son trait", () => {
-		for (const classe of [".nf-drag--enCours", ".nf-drag__suivi", ".nf-drag__ligne", ".nf-drag__ligne::after"]) {
+	it("style le curseur, le bloc suivi et l'indicateur de dépôt (le trait est la boîte de l'indicateur)", () => {
+		for (const classe of [".nf-drag--enCours", ".nf-drag__suivi", ".nf-drag__ligne"]) {
 			expect(declarationDe(classe), classe).not.toBe("");
 		}
 	});
@@ -252,11 +269,10 @@ describe("styles.css — drag de blocs (tâche 10)", () => {
 		expect(Number(opacité)).toBeLessThan(1);
 	});
 
-	it("l'indicateur est un bloc de hauteur nulle dont le trait vient des variables d'Obsidian", () => {
-		expect(declarationDe(".nf-drag__ligne")).toMatch(/height:\s*0/);
-		const trait = declarationDe(".nf-drag__ligne::after");
-		expect(trait).toMatch(/background-color:\s*var\(--/);
-		expect(trait).toMatch(/height:\s*var\(--/);
+	it("l'indicateur a une boîte réelle (le trait dedans : le rognage `contain: paint` de l'hôte), aux couleurs d'Obsidian", () => {
+		expect(declarationDe(".nf-drag__ligne")).toMatch(/height:\s*var\(--border-width\)/);
+		expect(declarationDe(".nf-drag__ligne")).toMatch(/background-color:\s*var\(--interactive-accent\)/);
+		expect(declarationDe(".nf-drag__ligne::after")).toBe("");
 	});
 
 	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {

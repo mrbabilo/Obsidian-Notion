@@ -72,11 +72,11 @@ describe("poignées — survol", () => {
 		expect(positionDesPoignees(vue)).toBe(vue.state.doc.line(1).from);
 	});
 
-	it("le conteneur des poignées ne porte pas `contenteditable=\"false\"` (l'hôte rogne en `contain: paint !important` les widgets de bloc qui le portent : boutons invisibles et intouchables, constaté le 2026-12-09)", () => {
+	it("le conteneur des poignées porte `contenteditable=\"false\"` (sur Obsidian ≤ 1.15 il tient le caret à l'écart ; sur ≥ 1.16 l'hôte le pose de toute façon à l'insertion — constaté en réel le 2026-12-09 — et le rognage `contain: paint` est contourné par la boîte réelle du conteneur dans styles.css)", () => {
 		const vue = creer("Premier");
 		survoler(vue, vue.state.doc.line(1).from);
 		expect(poignees(vue)).not.toBeNull();
-		expect(poignees(vue)?.hasAttribute("contenteditable")).toBe(false);
+		expect(poignees(vue)?.getAttribute("contenteditable")).toBe("false");
 	});
 
 	it("suit la ligne survolée", () => {

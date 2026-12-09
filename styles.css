@@ -555,16 +555,22 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 
 /* ── Poignées de blocs (tâche 9) ──────────────────────────────────
  * Un widget de bloc, posé au premier caractère du bloc (donc avant sa première ligne, y compris
- * quand le live preview remplace le bloc par un widget). Le conteneur est un bloc de hauteur nulle :
- * il ne décale ni le texte ni les lignes ; les deux boutons sont positionnés dans la marge gauche.
- * Aucune longueur ni couleur en dur : uniquement les variables d'Obsidian.
+ * quand le live preview remplace le bloc par un widget). La feuille `app.css` de l'hôte rogne en
+ * `contain: paint !important` tout widget de bloc `contenteditable="false"` — attribut qu'il
+ * pose lui-même à l'insertion — et annule toute marge des enfants de `.cm-content`
+ * (`margin: 0 !important` ; constatés en réel le 2026-12-09, Obsidian 1.15.1). La parade : le
+ * conteneur a une boîte qui couvre exactement ses deux boutons (épargnés par le rognage),
+ * décalée dans la marge gauche par un `left` relatif (aucun effet sur la disposition) ; sa
+ * hauteur réelle ne décale aucune ligne (constaté en réel). Aucune longueur ni couleur en dur :
+ * uniquement les variables d'Obsidian.
  */
 
 .nf-poignees {
 	position: relative;
 	display: block;
-	width: 0;
-	height: 0;
+	width: calc(var(--size-4-8) + var(--size-4-2));
+	height: var(--size-4-5);
+	left: calc(-1 * var(--size-4-8) - var(--size-4-1));
 	overflow: visible;
 	pointer-events: none;
 }
@@ -595,24 +601,43 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 }
 
 .nf-poignees .nf-poignees__bouton:focus-visible {
+	/* Anneau DANS le bouton : hors de la boîte du conteneur, le rognage `contain: paint`
+	 * de l'hôte l'emporterait. */
 	outline: var(--size-2-1) solid var(--interactive-accent);
-	outline-offset: var(--size-2-1);
+	outline-offset: calc(-1 * var(--size-2-1));
+}
+
+/* Bordure système des boutons : la règle de l'hôte `button:not(.clickable-icon):not(.mod-cta):
+ * not(.mod-destructive)` (spécificité 0,3,1) bat nos classes préfixées seules (0,2,0) — constaté
+ * en réel le 2026-12-09 (bordure d'un pixel sur les boutons). On triple la classe du bouton
+ * (0,4,0, même philosophie que les marqueurs doublés) pour reprendre la main sur tous les
+ * boutons des widgets. */
+.nf-poignees .nf-poignees__bouton.nf-poignees__bouton.nf-poignees__bouton,
+.nf-toolbar .nf-toolbar__bouton.nf-toolbar__bouton.nf-toolbar__bouton,
+.nf-toolbar .nf-toolbar__couleur-item.nf-toolbar__couleur-item.nf-toolbar__couleur-item,
+.nf-slash .nf-slash__fermer.nf-slash__fermer.nf-slash__fermer {
+	border: none;
+	box-shadow: none;
 }
 
 .nf-poignees__plus {
-	/* 36 px : le « + » (20 px) s'arrête exactement où commence le « … » (-16 px), sans chevauchement. */
-	left: calc(-1 * var(--size-4-8) - var(--size-4-1));
+	/* Dans la boîte du conteneur (large à gauche de la marge) : le « + » (20 px) s'arrête
+	 * exactement où commence le « … », sans chevauchement. */
+	left: 0;
 }
 
 .nf-poignees__actions {
-	left: calc(-1 * var(--size-4-4));
+	left: var(--size-4-5);
 }
 
 /* ── Drag de blocs (tâche 10) ─────────────────────────────────────
  * Pendant le drag : le bloc suivi est semi-transparent (une classe de ligne, jamais un
- * remplacement de texte), un indicateur montre la ligne de dépôt entre deux blocs (widget de
- * bloc de hauteur nulle, dont le trait est un pseudo-élément), et le curseur devient « grabbing ».
- * Aucune longueur ni couleur en dur : uniquement les variables d'Obsidian.
+ * remplacement de texte), un indicateur montre la ligne d'insertion entre deux blocs (widget de
+ * bloc dont le trait EST la boîte : le rognage `contain: paint` de l'hôte sur les widgets de
+ * blocs `contenteditable="false"` avalerait tout trait peint hors des bornes). L'hôte annulant
+ * toute marge des enfants de `.cm-content`, la hauteur d'un pixel de l'indicateur décale
+ * d'un pixel — négligeable : la cible du dépôt est mesurée avant l'apparition de l'indicateur.
+ * Le curseur devient « grabbing ». Aucune longueur ni couleur en dur : uniquement les variables.
  */
 
 .nf-drag--enCours {
@@ -627,20 +652,10 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 .nf-drag__ligne {
 	position: relative;
 	display: block;
-	height: 0;
-	overflow: visible;
-	pointer-events: none;
-}
-
-.nf-drag__ligne::after {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
 	height: var(--border-width);
 	border-radius: var(--radius-s);
 	background-color: var(--interactive-accent);
+	pointer-events: none;
 }
 
 /* ── Toolbar de sélection (tâche 11) ──────────────────────────────

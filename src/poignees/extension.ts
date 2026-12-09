@@ -173,12 +173,16 @@ class PoigneesBloc extends WidgetType {
 		const doc = vue.dom.ownerDocument;
 		const el = doc.createElement("span");
 		el.className = "nf-poignees";
-		// Volontairement sans `contenteditable="false"` : l'hôte (Obsidian ≥ 1.16) rogne en
-		// `contain: paint !important` tout widget de bloc direct de `.cm-content` portant cet
-		// attribut, et nos boutons vivent hors de la boîte 0×0 du conteneur, dans la marge
-		// gauche — avec l'attribut, ils étaient invisibles et intouchables (constaté le
-		// 2026-12-09). On ne matche pas la règle de l'hôte plutôt que la battre ; le caret est
-		// tenu à l'écart par le `preventDefault` du `mousedown` de chaque bouton.
+		// `contenteditable="false"` reste posé : il tient le caret à l'écart du widget. L'hôte le
+		// pose de toute façon sur nos widgets de bloc dès l'insertion (constaté en réel le
+		// 2026-12-09 : un widget fraîchement monté le porte, sans aucune mutation
+		// `contenteditable` après insertion, après rechargement du plugin ET de l'application ;
+		// Obsidian 1.15.1 du coffre) — le retirer n'échappe donc pas au rognage
+		// `contain: paint !important` que la feuille `app.css` de l'hôte applique à tout widget
+		// de bloc qui le porte. La parade est dans styles.css : la boîte du conteneur couvre
+		// exactement ses deux boutons, que le rognage épargne alors ; le caret est en plus tenu
+		// à l'écart par le `preventDefault` du `mousedown`.
+		el.setAttribute("contenteditable", "false");
 
 		const plus = this.bouton(doc, "nf-poignees__plus", t("poignees.inserer"), "+");
 		plus.addEventListener("mousedown", (evenement) => evenement.preventDefault());
