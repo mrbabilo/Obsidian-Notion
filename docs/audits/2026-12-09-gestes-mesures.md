@@ -263,6 +263,122 @@ ouvert suffit). Au passage, la `dialog` de la poignée contient bien le **pied**
 modification, auteur, « 2 mots, 9 caractères ») : la question laissée ouverte plus haut est
 tranchée (le pied est hors de la `listbox`, dans la même fenêtre).
 
+## Tous les types de blocs insérables, créés par le menu slash (`tous-blocs.mjs`)
+
+Chaque type de la liste de 60 (110 types du registre moins 50 exclus ; doublon de libellé retiré → **59 essais**) est
+créé dans le dernier bloc (texte vide) : « / » + libellé tapé mot par mot jusqu'à l'option exacte, clic sur l'option,
+relevé du bloc (classe Notion, taille, texte, enfants, `iframe`, boutons), capture, puis annulation (⌘Z) avec contrôle
+de la structure. **54 types créés, 5 non créés, 59 restaurés.** Bruts : `checks/notion-web-app/gestes/tous-blocs/`.
+
+**Exclus d'emblée (50)** — voir `scripts/etude-gestes/tous-blocs-exclus.json` : 15 imports, 24 types qui créent une
+page ou une base dans l'espace (pages, vues de base, graphiques, formulaire), 4 blocs IA (crédits), 2 connexions de
+compte (e-mail, Google Drive), 5 types internes.
+
+| Type interne | Libellé | Bloc Notion créé | Taille | Texte ou état initial | Fenêtre à l'insertion |
+|---|---|---|---|---|---|
+| `abstract` | Abstract | `abstract` | 550×65 | Intégration Abstract | Intégrer un lien Abstract / Fonctionne avec les liens Abstra |
+| `alias` | Lien vers une page | `link_to_page` | 550×37 | — | Sélectionner une page / 🤖 |
+| `audio` | Audio | `audio` | 550×65 | Ajouter un fichier audio | Charger / Lien |
+| `bookmark` | Aperçu de lien Web | `bookmark` | 550×65 | Ajouter un lien avec un aperçu visuel du site  | Créer un aperçu du lien / Créer un aperçu visuel à partir du |
+| `breadcrumb` | Fil d’Ariane | `breadcrumb` | 550×44 | Titre de la page Privée | — |
+| `bulletedList` | Liste à puces | `bulleted_list` | 550×40 | — | — |
+| `button` | Bouton | `button` | 550×448 | Nouveau bouton Quand Clic d’un bouton Faire No | — |
+| `callout` | Encadré | `callout` | 550×82 | ☝ | — |
+| `code` | Code | `code` | 550×108 | ​ | — |
+| `codepen` | CodePen | `codepen` | 550×65 | Intégration CodePen | Intégrer un lien / Fonctionne avec n’importe quel lien publi |
+| `column2` | 2 colonnes | `column_list` | 550×88 | — | — |
+| `column3` | 3 colonnes | `column_list` | 550×112 | — | — |
+| `column4` | 4 colonnes | `column_list` | 550×136 | — | — |
+| `column5` | 5 colonnes | `column_list` | 550×184 | — | — |
+| `columnList` | Colonnes | **non créé** | — | — | option « Colonnes » absente du menu à la requête tapée (les variantes 2 à 5 colonnes existent) |
+| `deepnote` | Deepnote | `deepnote` | 550×65 | Intégrer Deepnote | Intégrer Deepnote / Fonctionne avec les blocs Deepnote dispo |
+| `divider` | Séparateur | `séparateur 13px (+ bloc texte vide créé dessous)` | — | — | — |
+| `drawing` | Dessin | **non créé** | — | — | option « Dessin » absente du menu |
+| `embed` | Intégration | `embed` | 550×65 | Intégrer tous types de contenus (PDF, Google D | Lien / Charger |
+| `equation` | Équation - Bloc entier | `equation` | 550×65 | Ajouter une équation TeX | Terminé |
+| `excalidraw` | Excalidraw | `excalidraw` | 550×65 | Intégrer Excalidraw | Intégrer Excalidraw / Fonctionne avec les tableaux blancs Ex |
+| `factory` | Bouton de modèle | **non créé** | — | — | menu fermé pendant la frappe (« Bouton de modèle ») |
+| `figma` | Figma | `external_object_instance` | 550×72 | Intégrer Figma | Créer un lien |
+| `file` | Fichier | `file` | 550×65 | Charger ou intégrer un fichier | Charger / Lien |
+| `framer` | Framer | `framer` | 550×65 | Intégrer un prototype Framer | Intégrer Framer / Fonctionne avec les prototypes Framer. |
+| `gist` | Gist GitHub | `gist` | 550×65 | Intégrer un GitHub Gist | Intégrer un GitHub Gist / Fonctionne avec des liens vers des |
+| `header` | Titre 1 | `header` | 550×79 | — | — |
+| `header4` | Titre 4 | `h5` | 550×51 | — | — |
+| `hex` | Hex | `external_object_instance` | 550×72 | Intégrer Hex | Créer un lien |
+| `image` | Image | `image` | 550×65 | Ajouter une image | Charger / Lien |
+| `invision` | InVision | `invision` | 550×65 | Intégrer un projet InVision | Intégrer InVision / Fonctionne avec les projets InVision. |
+| `loom` | Loom | `loom` | 550×65 | Intégrer Loom | Intégrer un lien / Fonctionne avec n’importe quel lien Loom  |
+| `maps` | Google Maps | `maps` | 550×65 | Intégrez une carte Google Maps | Intégrer une carte / Fonctionne avec des lieux figurant sur  |
+| `mermaidCode` | Code - Mermaid | `code` | 550×293 | graph TD Mermaid --> Diagram Mermaid Diagram ​ | — |
+| `miro` | Miro | `miro` | 550×65 | Intégrer Miro | Intégrer Miro / Fonctionne avec les liens Miro pour lesquels |
+| `mixpanel` | Mixpanel | `mixpanel` | 550×65 | Intégrez un projet Mixpanel | Intégrer Mixpanel / Fonctionne avec les projets Mixpanel |
+| `numberedList` | Liste numérotée | `numbered_list` | 550×40 | — | — |
+| `pdf` | PDF | `pdf` | 550×65 | Intégrer un PDF | Charger / Lien |
+| `quote` | Citation | `quote` | 550×40 | — | — |
+| `replit` | Replit | `replit` | 550×65 | Intégrez un bloc Replit | Intégrer un bloc Replit / Fonctionne avec Replit. |
+| `simple_table` | Tableau | `tableau ≈ 534×138 à x=104 (+ lecture faite sur le bloc suivant)` | — | — | — |
+| `sketch` | Sketch | `sketch` | 550×65 | Intégrer Sketch | Intégrer Sketch / Fonctionne avec les liens Sketch pour lesq |
+| `slide` | Diapositive | **non créé** | — | — | menu fermé pendant la frappe (« Diapositive ») |
+| `subHeader` | Titre 2 | `sub_header` | 550×67 | — | — |
+| `subSubHeader` | Titre 3 | `sub_sub_header` | 550×58 | — | — |
+| `tab` | Onglets | `tab` | 550×128 | Onglet 1 Onglet 2 Onglet 3 Onglet vide. Clique | — |
+| `tableOfContents` | Table des matières | `table_of_contents` | 550×167 | Titre 1 Titre 2 Titre 3 Titre 4 Titre 1 | — |
+| `text` | Texte | `text` | 550×40 | — | — |
+| `toDo` | Liste de tâches | `to_do` | 550×40 | — | — |
+| `toggle` | Menu dépliant | **non créé** | — | — | option « Menu dépliant » absente à la requête tapée (le menu dépliant se crée par `> `, voir plus haut) |
+| `toggleFormatHeader` | Titre dépliant 1 | `header` | 550×79 | — | — |
+| `toggleFormatHeader4` | Titre dépliant 4 | `h5` | 550×91 | Menu dépliant vide. Cliquez, ou déposez des bl | — |
+| `toggleFormatSubHeader` | Titre 2 dépliant | `sub_header` | 550×67 | — | — |
+| `toggleFormatSubSubHeader` | Titre dépliant 3 | `sub_sub_header` | 550×58 | — | — |
+| `transclusionContainer` | Bloc synchronisé | `transclusion_container` | 550×40 | Modification de l’original | — |
+| `tweet` | Tweet | `tweet` | 550×65 | Intégrer un tweet depuis X | Intégrer un tweet / Fonctionne avec des liens vers des tweet |
+| `typeform` | Typeform | `typeform` | 550×65 | Intégrer un Typeform | Intégrer un lien / Fonctionne avec n’importe quel lien publi |
+| `video` | Vidéo | `video` | 550×65 | Intégrer ou charger une vidéo | Charger / Lien |
+| `whimsical` | Whimsical | `external_object_instance` | 550×72 | Intégrer Whimsical | Créer un lien |
+
+**Lecture**
+- **Intégrations** (Abstract, CodePen, Deepnote, Excalidraw, Framer, Gist, InVision, Loom, Maps, Miro, Mixpanel,
+  Replit, Sketch, Tweet, Typeform…) : même gabarit, un bloc de **65px** avec une icône, le libellé « Intégration X »
+  et une fenêtre « Intégrer un lien » dont le texte d'aide dit de quels liens elle est capable. Figma, Hex et
+  Whimsical (`external_object_instance`) sont plus hauts (72px) et portent une image.
+- **Médias** (audio, vidéo, image, fichier, PDF, intégration) : fenêtre à trois entrées **Charger / Lien / Choisir un
+  fichier** ; le sélecteur de fichier natif n'est jamais ouvert.
+- **Colonnes** : 2 à 5 colonnes créent un `column_list` de **88 / 112 / 136 / 184px** (soit 24px par colonne
+  ajoutée), avec 2 enfants par colonne.
+- **Mise en page** : l'onglet (`tab`) fait 128px avec trois onglets ; la table des matières 167px (liste des titres) ;
+  l'équation vide 65px (« Ajouter une équation TeX ») ; le bloc de code 108px ; **Mermaid 293px**, déjà rempli d'un
+  exemple (« graph TD… ») ; le bouton 448px (panneau « Quand / Faire ») ; le bloc synchronisé 40px
+  (« Modification de l'original »).
+- **Titres dépliants** : `toggleFormatHeader`, `…SubHeader`, `…SubSubHeader` donnent les mêmes types de titre que les
+  titres simples ; le **Titre dépliant 4** (`h5`) fait 91px car il porte tout de suite le message de menu vide.
+- **Non créés** : Colonnes (le libellé générique), Dessin, Bouton de modèle, Diapositive, Menu dépliant (par ce
+  libellé : il se crée par `> `, voir plus haut). Ce sont des limites de ma méthode de frappe, pas des types
+  absents.
+
+**Un défaut de méthode corrigé en route** : la création d'un **tableau** (`simple_table`) laissait le tableau en place,
+parce que mon contrôle de structure ne regardait que les blocs à x = 90-100 alors qu'un tableau est à x = 104 :
+**le tableau est resté sur la page de test** jusqu'à ce que je le supprime (poignée → « Supprimer »). Le contrôle
+couvre désormais x ≤ 110 dans tous les scripts.
+
+## Menu de navigation à droite de la page (`nav-toolbar.mjs nav`)
+
+Le mini-sommaire que l'on voit à droite de la page n'est pas décoratif.
+
+- **Au repos** : cinq rangées de 14px d'écart, à x = 706, hauteur de barre 2px : **Titre 1 → barre de 16px**,
+  **Titre 2 → 12px** (décalée de 4px), **Titre 3 → 8px** (décalée de 8px), **Titre 4 → rangée sans barre visible**,
+  Titre 1 dépliant → 16px. Les barres sont d'un gris très pâle (`rgba(28,19,1,0.11)`) ; la rangée du titre
+  **courant** est opaque et foncée (`rgb(50,48,44)`). Le conteneur fait 48px de large, curseur `text` au survol.
+- **Au survol** : s'ouvre un panneau (`dialog`) à gauche des barres, **258px de large** (x = 484), qui liste les
+  titres en **liens** (`role=link`, curseur `pointer`) : 181-196px de large sur 25px de haut, pas vertical de 25px,
+  **décalage de 12px par niveau** (x = 518, 530…). Ligne du dépliant : 37px de haut.
+- **Au clic sur un lien** : la page défile vers le titre (fenêtre émulée de 320px de haut ; défilement 211 → 288,
+  titre visé placé en bas de la fenêtre : défilement minimal pour l'amener en vue — **déduit d'un seul essai**).
+- **À la molette** : la barre courante suit le défilement — rang 1 en haut de page, rang 5 en bas ; en position
+  intermédiaire (400 sur 590) **aucune barre n'était opaque** au moment du relevé.
+- Seuls les titres (`h2` à `h5`) y figurent ; ni le texte ni les autres blocs.
+- Pour rendre la page défilable, la fenêtre a été **émulée à 320px de haut** pendant le test, puis rétablie ; rien
+  n'a été modifié dans la page.
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro

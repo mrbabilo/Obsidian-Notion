@@ -1,0 +1,62 @@
+{
+ "import (ouvre un flux d’import externe)": [
+  "asanaImport",
+  "confluenceApiImport",
+  "csvImport",
+  "dropboxPaperImport",
+  "evernoteImport",
+  "genericImport",
+  "googleDocsImport",
+  "htmlImport",
+  "markdownImport",
+  "mondayImport",
+  "pdfImport",
+  "quipImport",
+  "trelloImport",
+  "wordImport",
+  "workflowyImport"
+ ],
+ "crée une page ou une base dans l’espace (hors page de test)": [
+  "page",
+  "customPage",
+  "folder",
+  "database",
+  "databaseFullPage",
+  "databaseInline",
+  "tableView",
+  "boardView",
+  "galleryView",
+  "listView",
+  "calendarView",
+  "timelineView",
+  "feedView",
+  "mapView",
+  "dashboardView",
+  "linkedViewOfCollection",
+  "linkedViewOfCollectionMobile",
+  "customView",
+  "form",
+  "donutChart",
+  "horizontalBarChart",
+  "lineChart",
+  "numberChart",
+  "verticalBarChart"
+ ],
+ "IA (consomme des crédits IA)": [
+  "aiBlock",
+  "aiFreePromptBlock",
+  "transcription",
+  "htmlArtifact"
+ ],
+ "connexion de compte externe possible": [
+  "mailBlock",
+  "drive"
+ ],
+ "interne ou non insérable seul": [
+  "custom",
+  "customBlock",
+  "temporaryUI",
+  "tableRow",
+  "externalObjectInstance"
+ ]
+}

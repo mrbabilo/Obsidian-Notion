@@ -1,0 +1,242 @@
+[
+ {
+  "type": "abstract",
+  "libelle": "Abstract"
+ },
+ {
+  "type": "alias",
+  "libelle": "Lien vers une page"
+ },
+ {
+  "type": "audio",
+  "libelle": "Audio"
+ },
+ {
+  "type": "bookmark",
+  "libelle": "Aperçu de lien Web"
+ },
+ {
+  "type": "breadcrumb",
+  "libelle": "Fil d’Ariane"
+ },
+ {
+  "type": "bulletedList",
+  "libelle": "Liste à puces"
+ },
+ {
+  "type": "button",
+  "libelle": "Bouton"
+ },
+ {
+  "type": "callout",
+  "libelle": "Encadré"
+ },
+ {
+  "type": "code",
+  "libelle": "Code"
+ },
+ {
+  "type": "codepen",
+  "libelle": "CodePen"
+ },
+ {
+  "type": "column2",
+  "libelle": "2 colonnes"
+ },
+ {
+  "type": "column3",
+  "libelle": "3 colonnes"
+ },
+ {
+  "type": "column4",
+  "libelle": "4 colonnes"
+ },
+ {
+  "type": "column5",
+  "libelle": "5 colonnes"
+ },
+ {
+  "type": "columnList",
+  "libelle": "Colonnes"
+ },
+ {
+  "type": "deepnote",
+  "libelle": "Deepnote"
+ },
+ {
+  "type": "divider",
+  "libelle": "Séparateur"
+ },
+ {
+  "type": "drawing",
+  "libelle": "Dessin"
+ },
+ {
+  "type": "embed",
+  "libelle": "Intégration"
+ },
+ {
+  "type": "equation",
+  "libelle": "Équation - Bloc entier"
+ },
+ {
+  "type": "excalidraw",
+  "libelle": "Excalidraw"
+ },
+ {
+  "type": "factory",
+  "libelle": "Bouton de modèle"
+ },
+ {
+  "type": "figma",
+  "libelle": "Figma"
+ },
+ {
+  "type": "file",
+  "libelle": "Fichier"
+ },
+ {
+  "type": "framer",
+  "libelle": "Framer"
+ },
+ {
+  "type": "gist",
+  "libelle": "Gist GitHub"
+ },
+ {
+  "type": "header",
+  "libelle": "Titre 1"
+ },
+ {
+  "type": "header4",
+  "libelle": "Titre 4"
+ },
+ {
+  "type": "hex",
+  "libelle": "Hex"
+ },
+ {
+  "type": "image",
+  "libelle": "Image"
+ },
+ {
+  "type": "invision",
+  "libelle": "InVision"
+ },
+ {
+  "type": "linkToPage",
+  "libelle": "Lien vers une page"
+ },
+ {
+  "type": "loom",
+  "libelle": "Loom"
+ },
+ {
+  "type": "maps",
+  "libelle": "Google Maps"
+ },
+ {
+  "type": "mermaidCode",
+  "libelle": "Code - Mermaid"
+ },
+ {
+  "type": "miro",
+  "libelle": "Miro"
+ },
+ {
+  "type": "mixpanel",
+  "libelle": "Mixpanel"
+ },
+ {
+  "type": "numberedList",
+  "libelle": "Liste numérotée"
+ },
+ {
+  "type": "pdf",
+  "libelle": "PDF"
+ },
+ {
+  "type": "quote",
+  "libelle": "Citation"
+ },
+ {
+  "type": "replit",
+  "libelle": "Replit"
+ },
+ {
+  "type": "simple_table",
+  "libelle": "Tableau"
+ },
+ {
+  "type": "sketch",
+  "libelle": "Sketch"
+ },
+ {
+  "type": "slide",
+  "libelle": "Diapositive"
+ },
+ {
+  "type": "subHeader",
+  "libelle": "Titre 2"
+ },
+ {
+  "type": "subSubHeader",
+  "libelle": "Titre 3"
+ },
+ {
+  "type": "tab",
+  "libelle": "Onglets"
+ },
+ {
+  "type": "tableOfContents",
+  "libelle": "Table des matières"
+ },
+ {
+  "type": "text",
+  "libelle": "Texte"
+ },
+ {
+  "type": "toDo",
+  "libelle": "Liste de tâches"
+ },
+ {
+  "type": "toggle",
+  "libelle": "Menu dépliant"
+ },
+ {
+  "type": "toggleFormatHeader",
+  "libelle": "Titre dépliant 1"
+ },
+ {
+  "type": "toggleFormatHeader4",
+  "libelle": "Titre dépliant 4"
+ },
+ {
+  "type": "toggleFormatSubHeader",
+  "libelle": "Titre 2 dépliant"
+ },
+ {
+  "type": "toggleFormatSubSubHeader",
+  "libelle": "Titre dépliant 3"
+ },
+ {
+  "type": "transclusionContainer",
+  "libelle": "Bloc synchronisé"
+ },
+ {
+  "type": "tweet",
+  "libelle": "Tweet"
+ },
+ {
+  "type": "typeform",
+  "libelle": "Typeform"
+ },
+ {
+  "type": "video",
+  "libelle": "Vidéo"
+ },
+ {
+  "type": "whimsical",
+  "libelle": "Whimsical"
+ }
+]
