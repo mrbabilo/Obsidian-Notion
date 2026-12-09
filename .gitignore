@@ -15,3 +15,13 @@ main.js
 
 # Cache vitest
 .vitest/
+
+# Registres et captures de Craft Anything (journaux locaux, jamais versionnés —
+# checks/ porte les captures des scripts propriétaires de Notion, 52 Mo : hors dépôt)
+capture/
+checks/
+inbox/
+craft.json
+feed.json
+usage.json
+investigation.cany
