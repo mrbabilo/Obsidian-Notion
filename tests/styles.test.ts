@@ -117,18 +117,18 @@ describe("styles.css — poignées de blocs (tâche 9)", () => {
 	const declarationDe = (classe: string): string =>
 		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
 
-	it("style le conteneur, ses deux boutons et leurs états", () => {
-		for (const classe of [".nf-poignees", ".nf-poignees__bouton", ".nf-poignees__plus", ".nf-poignees__actions"]) {
+	it("style le conteneur, ses deux boutons et leurs états (boutons préfixés du conteneur : le style système de l'hôte `button:not(.clickable-icon)` est plus spécifique qu'une classe seule)", () => {
+		for (const classe of [".nf-poignees", ".nf-poignees .nf-poignees__bouton", ".nf-poignees__plus", ".nf-poignees__actions"]) {
 			expect(declarationDe(classe), classe).not.toBe("");
 		}
-		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees__bouton:hover"))).toBe(true);
-		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees__bouton:focus-visible"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees .nf-poignees__bouton:hover"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-poignees .nf-poignees__bouton:focus-visible"))).toBe(true);
 	});
 
 	it("ne décale pas le texte : le conteneur est un bloc de hauteur nulle, les boutons sont absolus", () => {
 		expect(declarationDe(".nf-poignees")).toMatch(/display:\s*block/);
 		expect(declarationDe(".nf-poignees")).toMatch(/height:\s*0/);
-		expect(declarationDe(".nf-poignees__bouton")).toMatch(/position:\s*absolute/);
+		expect(declarationDe(".nf-poignees .nf-poignees__bouton")).toMatch(/position:\s*absolute/);
 	});
 
 	it("n'emploie que des variables d'Obsidian : aucune couleur ni longueur en dur, aucun !important", () => {
@@ -179,7 +179,7 @@ describe("styles.css — menu slash (popover DOM custom, tâche 8b)", () => {
 			".nf-slash__raccourci",
 			".nf-slash__vide",
 			".nf-slash__pied",
-			".nf-slash__fermer",
+			".nf-slash .nf-slash__fermer",
 			".nf-slash__annonce",
 			".nf-slash__placeholder",
 		]) {
@@ -290,12 +290,18 @@ describe("styles.css — toolbar de sélection (tâche 11)", () => {
 	const declarationDe = (classe: string): string =>
 		regles.find((r) => r.selecteurs.some((s) => s === classe || s.startsWith(`${classe}:`)))?.declarations ?? "";
 
-	it("style la barre, ses boutons et leurs états, et taille l'icône du thème", () => {
-		for (const classe of [".nf-toolbar", ".nf-toolbar__bouton", ".nf-toolbar__bouton .svg-icon"]) {
+	it("style la barre, ses boutons et leurs états, et taille l'icône du thème (boutons préfixés de la barre : le style système de l'hôte `button:not(.clickable-icon)` est plus spécifique qu'une classe seule)", () => {
+		for (const classe of [
+			".nf-toolbar",
+			".nf-toolbar .nf-toolbar__bouton",
+			".nf-toolbar__bouton .svg-icon",
+			".nf-toolbar .nf-toolbar__couleur-item",
+		]) {
 			expect(declarationDe(classe), classe).not.toBe("");
 		}
-		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar__bouton:hover"))).toBe(true);
-		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar__bouton:focus-visible"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar .nf-toolbar__bouton:hover"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar .nf-toolbar__bouton:focus-visible"))).toBe(true);
+		expect(regles.some((r) => r.selecteurs.includes(".nf-toolbar .nf-toolbar__couleur-item:hover"))).toBe(true);
 	});
 
 	it("flotte au-dessus du texte : position fixe au niveau des popovers (l'extension écrit left/top en style en ligne)", () => {

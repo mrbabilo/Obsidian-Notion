@@ -72,6 +72,13 @@ describe("poignées — survol", () => {
 		expect(positionDesPoignees(vue)).toBe(vue.state.doc.line(1).from);
 	});
 
+	it("le conteneur des poignées ne porte pas `contenteditable=\"false\"` (l'hôte rogne en `contain: paint !important` les widgets de bloc qui le portent : boutons invisibles et intouchables, constaté le 2026-12-09)", () => {
+		const vue = creer("Premier");
+		survoler(vue, vue.state.doc.line(1).from);
+		expect(poignees(vue)).not.toBeNull();
+		expect(poignees(vue)?.hasAttribute("contenteditable")).toBe(false);
+	});
+
 	it("suit la ligne survolée", () => {
 		const vue = creer("Premier\nDeuxième");
 		survoler(vue, vue.state.doc.line(2).from);
