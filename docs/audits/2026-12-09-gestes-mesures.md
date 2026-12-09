@@ -117,6 +117,45 @@ effet. Ce n'était pas une limite du clavier CDP ; le script cible maintenant d'
 de titre. Pour tout geste clavier, **vérifier que le caret est dans le bon élément** avant la
 frappe (le script l'enregistre : `caretAvantFrappe`, `actifAvantFrappe`).
 
+## Clavier automatisé, famille texte (`scripts/etude-gestes/scenarios.mjs`)
+
+Gestes envoyés par CDP sur la page jetable, un par un : clic dans le texte, positionnement du
+caret (Début/Fin/3 caractères), relevé, **une** frappe, relevé, puis ⌘Z si le contenu a changé et
+contrôle du retour à l'état initial. Cibles : « Bloc test » (texte), « Titre 2 » (`h3`),
+« Citation ». Bruts : `checks/notion-web-app/gestes/scenarios-{2,3}/`. **Non couverts** : encadré,
+séparateur, Titres 1/3/4, titre dépliant (hors ⌘Entrée), glisser, copier/coller, saisie de
+caractères, clic droit, double-clic, sélection de plusieurs blocs.
+
+| Geste | Texte | Titre 2 (h3) | Citation |
+|---|---|---|---|
+| **Entrée en fin de bloc** | nouveau bloc **texte** vide dessous, caret au début (offset 0) | idem : le nouveau bloc est du **texte**, pas un titre | idem : du **texte**, pas une citation |
+| **Entrée au milieu** (après 3 car.) | coupe : « Blo » + « c test » (texte) | « Tit » (h3) + « re 2 » (**texte**) | « Cit » (quote) + « ation » (**texte**) |
+| **Retour arrière au début** | fusionne avec le **titre de la page** (caret à la fin de l'ancien titre) | fusionne avec le titre précédent : « Titre 1Titre 2 » en **h2** (garde le type du précédent) | **devient du texte** (pas de fusion), caret au début |
+| **Tab** | aucun effet | aucun effet | devient **enfant du titre dépliant qui précède** : le titre se déplie (bloc 79 → 119px), la citation passe à x=128 (**+32px**) |
+| **Maj+Tab** | aucun effet | aucun effet | aucun effet (déjà à la racine) |
+| **⌘D** | duplique **sous** le bloc (+1 bloc) ; le caret disparaît (probable sélection de bloc, non détectée par le relevé) | idem (h3 dupliqué dessous) | idem |
+| **⌘⇧↑** | aucun effet (premier bloc sous le titre) | **monte** au-dessus du Titre 1 | **monte** au-dessus du titre dépliant |
+| **⌘⇧↓** | **descend** sous le Titre 1 | aucun effet observé (**non expliqué**) | **entre dans l'encadré** qui suit (devient son premier enfant, x=141, l'encadré passe à 122px) |
+| **Échap** | le caret disparaît (édition quittée) ; contenu inchangé | idem | idem |
+| **⌘/** | ouvre le menu de bloc (voir ci-dessous) | idem | idem (+ « Taille de la citation ») |
+
+Le menu de bloc (⌘/) fait **265px de large** et 478px de haut (507px pour la citation, qui a une
+ligne de plus). Contenu, dans l'ordre : le **type du bloc** (« Texte », « Titre 2 », « Citation »),
+Transformer en, Couleur, [Taille de la citation — citation seulement], Copier le lien du bloc
+`⌘⌃L`, Dupliquer `⌘D`, Déplacer `⌘⇧P`, Supprimer `Del`, Commenter `⌘⇧M`, Suggérer des
+modifications `⌘⇧⌥X`, Demander à l'IA `⌘J`, Skills ; pied : « Date de modification », auteur
+(« babilOsapiens »), « Aujourd'hui à 20:36 ». Son placement dépend de la place disponible (la
+citation, plus bas dans la fenêtre, voit son menu remonté).
+
+**Fiabilité et limites**
+- Sur les 27 scénarios, l'annulation a **restauré le contenu** à chaque fois ; l'un a stoppé le
+  script (Tab sur la citation) : après ⌘Z le contenu était identique mais le **titre dépliant
+  restait déplié** (l'état ouvert/fermé n'est pas annulé par ⌘Z) et la page avait défilé ; remis
+  en ordre par un clic « Fermer ». Le script distingue désormais contenu et état d'interface.
+- Les valeurs « aucun effet » sont des **absences d'effet visibles dans mon relevé** (blocs,
+  caret, menu), pas une preuve que rien ne s'est passé ailleurs.
+- **⌘⇧↓ sur Titre 2** : résultat non expliqué (aucun effet alors que ⌘⇧↑ marche) ; à refaire à la main.
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro
