@@ -25,6 +25,10 @@ export interface NotionFlowSettings {
 	stylesGlobaux: StylesGlobaux;
 	/** Dossier (et sous-dossiers) où la bibliothèque d'images choisit ses images (tâche 17) ; vide = tout le coffre. */
 	dossierBibliotheque: string;
+	/** Jeton d'une intégration interne Notion (secret_…) pour l'import v2 ; vide = import désactivé. */
+	jetonNotion: string;
+	/** Le dossier racine des imports Notion ; chaque base y crée son sous-dossier. */
+	dossierImportNotion: string;
 }
 
 export const DEFAULT_SETTINGS: NotionFlowSettings = {
@@ -37,6 +41,8 @@ export const DEFAULT_SETTINGS: NotionFlowSettings = {
 	modelesAuto: [],
 	stylesGlobaux: STYLES_GLOBAUX_DEFAUT,
 	dossierBibliotheque: "05 Pièces jointes/Bibliothèque",
+	jetonNotion: "",
+	dossierImportNotion: "Import Notion",
 };
 
 /**
@@ -66,6 +72,22 @@ export function dossierBibliothequeCorrige(valeur: unknown): string {
 	// Slashes d'abord (« Biblio / » → « Biblio␣ »), espaces ensuite — un slash final suivi d'espaces
 	// ne doit pas laisser d'espace traînant.
 	return valeur.replace(/\/+$/, "").trim();
+}
+
+/**
+ * Le jeton d'intégration Notion à conserver : une chaîne débarrassée de ses espaces aux
+ * bords (copier-coller oblige) ; toute autre valeur (data.json édité à la main) vaut
+ * « pas de jeton » — l'import est simplement indisponible, il ne casse rien.
+ */
+export function jetonCorrige(valeur: unknown): string {
+	return typeof valeur === "string" ? valeur.trim() : "";
+}
+
+/** Le dossier des imports Notion : mêmes règles que le dossier de bibliothèque, avec son défaut. */
+export function dossierImportCorrige(valeur: unknown): string {
+	if (typeof valeur !== "string") return DEFAULT_SETTINGS.dossierImportNotion;
+	const propre = valeur.replace(/\/+$/, "").trim();
+	return propre.length > 0 ? propre : DEFAULT_SETTINGS.dossierImportNotion;
 }
 
 /** Clés booléennes des réglages, pour construire l'onglet sans répétition. */
@@ -141,6 +163,30 @@ export class NotionFlowSettingTab extends PluginSettingTab {
 				texte.setValue(this.plugin.settings.dossierBibliotheque).onChange(async (valeur) => {
 					// Une seule normalisation, celle du chargement (trim + slashes finaux).
 					this.plugin.settings.dossierBibliotheque = dossierBibliothequeCorrige(valeur);
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl).setName(t("reglages.import.titre")).setDesc(t("reglages.import.titre.desc")).setHeading();
+
+		new Setting(containerEl)
+			.setName(t("reglages.import.jeton.nom"))
+			.setDesc(t("reglages.import.jeton.desc"))
+			.addText((texte) => {
+				texte.setValue(this.plugin.settings.jetonNotion).onChange(async (valeur) => {
+					this.plugin.settings.jetonNotion = jetonCorrige(valeur);
+					await this.plugin.saveSettings();
+				});
+				// Le secret reste masqué à l'écran (le composant réel porte `inputEl`).
+				(texte as unknown as { inputEl?: HTMLInputElement }).inputEl?.setAttribute("type", "password");
+			});
+
+		new Setting(containerEl)
+			.setName(t("reglages.import.dossier.nom"))
+			.setDesc(t("reglages.import.dossier.desc"))
+			.addText((texte) =>
+				texte.setValue(this.plugin.settings.dossierImportNotion).onChange(async (valeur) => {
+					this.plugin.settings.dossierImportNotion = dossierImportCorrige(valeur);
 					await this.plugin.saveSettings();
 				}),
 			);

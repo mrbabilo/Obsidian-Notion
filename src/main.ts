@@ -2,7 +2,7 @@ import { MarkdownRenderChild, Notice, Plugin } from "obsidian";
 import { t } from "./i18n";
 import { rendreBloc } from "./blocs/rendu";
 import { TYPES_BLOC } from "./blocs/types";
-import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige, dossierBibliothequeCorrige } from "./settings";
+import { DEFAULT_SETTINGS, NotionFlowSettings, NotionFlowSettingTab, caractereMenuCorrige, dossierBibliothequeCorrige, dossierImportCorrige, jetonCorrige } from "./settings";
 import { appliquerStylesGlobaux, stylesCorrigees } from "./styles/variables";
 import { brancherModelesAuto, desactiverReglesTemplater, reglesCorrigees } from "./modeles/auto";
 import { creerExtensionPoignees } from "./poignees/extension";
@@ -14,6 +14,7 @@ import { creerPostProcesseurPuces } from "./listes/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import { desactiverMenuNatif, reactiverMenuNatif } from "./compat/menu-natif";
 import { ouvrirMenuPage } from "./menu-page/modal";
+import { ouvrirImportNotion } from "./import/modal";
 import { appliquerPanneauProprietes } from "./panneau";
 import { definirBanniereNoteActive, insererIllustration, ModalBibliotheque, type ModeBibliotheque } from "./bibliotheque/picker";
 import type { ImageInfo } from "./bibliotheque/index";
@@ -95,6 +96,11 @@ export default class NotionFlowPlugin extends Plugin {
 		};
 		this.addCommand({ id: "bibliotheque-inserer-illustration", name: t("commande.bibliotheque.inserer"), callback: () => ouvrir("inserer") });
 		this.addCommand({ id: "bibliotheque-banniere", name: t("commande.bibliotheque.banniere"), callback: () => ouvrir("banniere") });
+		this.addCommand({
+			id: "import-notion",
+			name: t("commande.importNotion"),
+			callback: () => void ouvrirImportNotion(this.app, this.settings.jetonNotion, this.settings.dossierImportNotion),
+		});
 		this.enregistrerMenuPage();
 	}
 
@@ -254,6 +260,10 @@ export default class NotionFlowPlugin extends Plugin {
 		this.settings.stylesGlobaux = stylesCorrigees(this.settings.stylesGlobaux);
 		// Dossier de bibliothèque assaini (tâche 17) : slashes finaux retirés, non-chaîne → défaut.
 		this.settings.dossierBibliotheque = dossierBibliothequeCorrige(this.settings.dossierBibliotheque);
+		// Jeton d'intégration et dossier d'import assainis (import v2) : espaces aux bords,
+		// non-chaîne → valeurs par défaut.
+		this.settings.jetonNotion = jetonCorrige(this.settings.jetonNotion);
+		this.settings.dossierImportNotion = dossierImportCorrige(this.settings.dossierImportNotion);
 	}
 
 	async saveSettings(): Promise<void> {
