@@ -13,6 +13,7 @@ import { creerExtensionListes } from "./listes/extension";
 import { creerPostProcesseurPuces } from "./listes/postprocess";
 import { creerExtensionMenuSlash } from "./slash/extension";
 import { desactiverMenuNatif, reactiverMenuNatif } from "./compat/menu-natif";
+import { ouvrirMenuPage } from "./menu-page/modal";
 import { appliquerPanneauProprietes } from "./panneau";
 import { definirBanniereNoteActive, insererIllustration, ModalBibliotheque, type ModeBibliotheque } from "./bibliotheque/picker";
 import type { ImageInfo } from "./bibliotheque/index";
@@ -94,6 +95,16 @@ export default class NotionFlowPlugin extends Plugin {
 		};
 		this.addCommand({ id: "bibliotheque-inserer-illustration", name: t("commande.bibliotheque.inserer"), callback: () => ouvrir("inserer") });
 		this.addCommand({ id: "bibliotheque-banniere", name: t("commande.bibliotheque.banniere"), callback: () => ouvrir("banniere") });
+		this.enregistrerMenuPage();
+	}
+
+	/**
+	 * Menu de la page (v1.x) : la palette cherchable du menu « … » de page de Notion, sur la note
+	 * active — ouverte par commande (raccordable dans Obsidian) et par l'icône de ruban.
+	 */
+	private enregistrerMenuPage(): void {
+		this.addCommand({ id: "menu-page", name: t("commande.menuPage"), callback: () => ouvrirMenuPage(this.app) });
+		this.addRibbonIcon("more-horizontal", t("commande.menuPage"), () => ouvrirMenuPage(this.app));
 	}
 
 	/**

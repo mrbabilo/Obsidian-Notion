@@ -835,6 +835,88 @@ h3, .markdown-rendered h3, .HyperMD-header-3, .HyperMD-list-line .cm-header-3 {
 	padding: var(--size-4-2) 0;
 }
 
+/* ── Menu de la page (v1.x) ─────────────────────────────────────────
+ * La modal `nf-menu-page` : champ « Rechercher des actions… », liste d'actions à une colonne
+ * (icône discrète + libellé ; la corbeille en couleur d'erreur du thème), pied de métadonnées
+ * vivantes. Toutes les couleurs et tailles viennent des variables du thème (leçon T15 : jamais
+ * deviner l'hôte, réutiliser ses variables). La classe du bouton est triplée (0,4,0) : l'hôte
+ * stylise `button:not(.clickable-icon)…` (0,3,1) et reprendrait sinon fond, bordure et couleur
+ * (même leçon que la popover du slash et la toolbar, v0.1.2).
+ */
+.nf-menu-page .nf-menu-page__recherche {
+	width: 100%;
+	margin-bottom: var(--size-4-2);
+}
+
+.nf-menu-page .nf-menu-page__liste {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-1);
+}
+
+.nf-menu-page .nf-menu-page__option.nf-menu-page__option.nf-menu-page__option {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin: 0;
+	padding: var(--size-2-2) var(--size-4-2);
+	border: var(--border-width) solid transparent;
+	border-radius: var(--radius-m);
+	background: transparent;
+	color: var(--text-normal);
+	text-align: left;
+	cursor: var(--cursor, pointer);
+}
+
+.nf-menu-page .nf-menu-page__option.nf-menu-page__option.nf-menu-page__option:hover {
+	background: var(--background-modifier-hover);
+}
+
+.nf-menu-page .nf-menu-page__option.nf-menu-page__option.nf-menu-page__option:focus-visible {
+	outline: var(--size-2-1) solid var(--interactive-accent);
+	outline-offset: var(--size-2-1);
+}
+
+.nf-menu-page .nf-menu-page__option--danger .nf-menu-page__libelle {
+	color: var(--text-error);
+}
+
+.nf-menu-page .nf-menu-page__icone {
+	display: inline-flex;
+	flex: none;
+	color: var(--text-muted);
+}
+
+.nf-menu-page .nf-menu-page__icone .svg-icon {
+	width: var(--icon-size);
+	height: var(--icon-size);
+}
+
+.nf-menu-page .nf-menu-page__libelle {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nf-menu-page .nf-menu-page__statut {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-bottom: var(--size-2-2);
+}
+
+.nf-menu-page .nf-menu-page__vide {
+	color: var(--text-muted);
+	padding: var(--size-4-2) 0;
+}
+
+.nf-menu-page .nf-menu-page__pied {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-top: var(--size-4-2);
+	padding-top: var(--size-4-2);
+	border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
 /* ───────────────────────── Panneau des propriétés replié (tâche 18) ─────────────────────────
  * Le réglage pose `.nf-proprietes-repliees` sur `body` ; Obsidian déclare ses deux variables
  * d'affichage sur `body` aussi, une classe y surclasse donc sans `!important`. Seule l'édition est

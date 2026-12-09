@@ -20,6 +20,7 @@ Copiez `main.js`, `manifest.json` et `styles.css` (assets de la dernière releas
 ## Usage
 
 - **Menu slash** : tapez `/` (réglable) en début de ligne pour insérer un bloc.
+- **Menu de la page** : la commande « Menu de la page » ou l'icône ⋯ de la barre latérale gauche ouvre une palette cherchable (« Rechercher des actions… », comme le menu « … » d'une page Notion) : copier le lien vers la note, copier tout le contenu, dupliquer la note, déplacer dans la corbeille — avec la date de modification et le comptage de la note en pied de menu.
 - **Poignées de blocs** : survolez un bloc, « + » insère, « … » duplique, copie, colore, supprime ou déplace (glisser-déposer).
 - **Toolbar de sélection** : met en forme le texte sélectionné (gras, italique, surligné, code, lien, couleur).
 - **Blocs stylés** : ```` ```button ````, ```` ```card ````, ```` ```label ````, ```` ```progress ````, ```` ```rating ```` et ```` ```toc ````, renseignés en `clé: valeur` dans la fence.

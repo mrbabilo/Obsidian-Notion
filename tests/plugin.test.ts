@@ -49,15 +49,27 @@ describe("NotionFlowPlugin", () => {
 		expect(enregistrementsDe(plugin).onglets).toHaveLength(1);
 	});
 
-	it("enregistre les deux commandes de la bibliothèque d'images (tâche 17), en français", async () => {
+	it("enregistre les deux commandes de la bibliothèque d'images (tâche 17) et le menu de la page (v1.x), en français", async () => {
 		const plugin = creerPlugin();
 		await plugin.onload();
 		const commandes = enregistrementsDe(plugin).commandes;
-		expect(commandes.map((c) => c.id)).toEqual(["bibliotheque-inserer-illustration", "bibliotheque-banniere"]);
-		for (const commande of commandes) {
+		expect(commandes.map((c) => c.id)).toEqual(["bibliotheque-inserer-illustration", "bibliotheque-banniere", "menu-page"]);
+		for (const commande of commandes.slice(0, 2)) {
 			expect(commande.name).toContain("Bibliothèque");
 			expect(typeof commande.callback).toBe("function");
 		}
+		expect(commandes[2]!.name).toBe(t("commande.menuPage"));
+		expect(typeof commandes[2]!.callback).toBe("function");
+	});
+
+	it("pose l'icône de ruban du menu de la page", async () => {
+		const plugin = creerPlugin();
+		await plugin.onload();
+		const rubans = enregistrementsDe(plugin).rubans;
+		expect(rubans).toHaveLength(1);
+		expect(rubans[0]!.icone).toBe("more-horizontal");
+		expect(rubans[0]!.titre).toBe(t("commande.menuPage"));
+		expect(typeof rubans[0]!.rappel).toBe("function");
 	});
 
 	it("enregistre les post-processeurs de lecture (couleurs T13, puces T16) — aucun conflit possible, contrairement aux langages", async () => {

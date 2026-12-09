@@ -305,6 +305,15 @@ export interface EnregistrementsPlugin {
 	postProcesseurs: MarkdownPostProcessor[];
 	/** Commandes passées à `addCommand`, dans l'ordre (tâche 17). */
 	commandes: CommandeEnregistree[];
+	/** Icônes de ruban posées par `addRibbonIcon`, dans l'ordre (menu de la page). */
+	rubans: RubanEnregistre[];
+}
+
+/** Icône de ruban enregistrée par `addRibbonIcon`, relue par les tests. */
+export interface RubanEnregistre {
+	icone: string;
+	titre: string;
+	rappel: () => unknown;
 }
 
 /** Gestionnaire d'un bloc de code, tel que le reçoit `registerMarkdownCodeBlockProcessor`. */
@@ -466,7 +475,7 @@ export class Plugin extends Component {
 		super();
 		this.app = app;
 		this.manifest = manifest;
-		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map(), postProcesseurs: [], commandes: [] });
+		enregistrements.set(this, { extensions: [], onglets: [], processeursBlocs: [], langagesPris: new Set(), erreursAutres: new Map(), postProcesseurs: [], commandes: [], rubans: [] });
 	}
 
 	addSettingTab(onglet: PluginSettingTabReel): void {
@@ -477,6 +486,11 @@ export class Plugin extends Component {
 		const { id, name, callback } = commande;
 		enregistrementsDe(this).commandes.push({ id, name, callback });
 		return commande;
+	}
+
+	/** Comme le vrai : l'icône est posée dans le ruban et retirée avec le plugin. */
+	addRibbonIcon(icone: string, titre: string, rappel: () => unknown): void {
+		enregistrementsDe(this).rubans.push({ icone, titre, rappel });
 	}
 
 	registerEditorExtension(extension: Extension): void {
