@@ -1,3 +1,7 @@
+// ⚠️ La boucle d'annulation de ce script (jusqu'à 40 ⌘Z, ligne « n < 40 ») est DANGEREUSE telle quelle : si la
+// restauration est impossible, elle déroule l'historique ANTÉRIEUR à la session et détruit la page (arrivé le
+// 2026-12-09 avec exclus.mjs, même mécanique). Avant tout nouveau lancer : borner la restauration à ~8 tentatives
+// et s'arrêter si la structure n'est pas restaurée ; après une navigation, pas d'⌘Z du tout (suppression par poignée).
 // Crée chaque type de bloc par le menu slash dans le DERNIER bloc (texte vide) de la page Notion JETABLE, le
 // mesure, puis annule (⌘Z, contrôle après chaque annulation) jusqu'à la structure initiale.
 //   node tous-blocs.mjs <dossier> <liste.json> [debut] [fin]
