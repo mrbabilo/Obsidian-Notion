@@ -15,8 +15,26 @@ Seuls les gestes **réellement observés** figurent ici ; ce qui n'est pas list�
 | Titre de la page (h1) | Survol de la zone au-dessus du titre | Trois boutons de texte apparaissent : « Ajouter une icône », « Ajouter une image de couverture » (même ligne), « Ajouter un commentaire » (ligne dessous, fond gris au survol). **Présents dans le DOM au repos avec `opacity: 0`** (fondu, contrairement aux poignées des blocs qui sont montées au survol) | `role=button`, `tabindex=0`, curseur `pointer`, texte rgb(161,158,153) ; icône x=95 y=124 149×28 ; couverture x=244 y=124 247×28 ; commentaire x=95 y=152 191×28 ; titre y=184 |
 | Titre 1 (h2) | Survol | Mêmes deux boutons à gauche, montés au survol, opacité 1 ; relevé stable à 0,5 s | « + » x=44, y=328, 24×24 ; poignée x=68, y=328, 18×24 ; bloc x=96, y=288, 550×79 (texte 30px/39px). **x identiques à ceux du bloc texte** (44 et 68) ; **y = haut du bloc + 40** (le bloc texte : + 8) : les boutons suivent la **ligne de texte** (hauteur de ligne 39px + marge haute du titre), pas le centre du bloc |
 | Titre 2 (h3) | Survol | Mêmes deux boutons à gauche, opacité 1, relevé stable à 0,4 s ; aucun menu flottant | « + » x=44, y=399, 24×24 ; poignée x=68, y=399, 18×24 ; bloc x=96, y=367, 550×67 (24px/31,2px) ; **décalage y = +32** |
+| Titre 3 (h4) | Survol | Mêmes deux boutons, opacité 1, stable, aucun menu flottant | « + » x=44, y=459, 24×24 ; poignée x=68, y=459, 18×24 ; bloc x=96, y=434, 550×58 (20px/26px) ; décalage y = +25 |
 | Page (capture) | Au repos, à droite du contenu | Mini-sommaire de traits horizontaux (un par titre, le titre courant plus foncé), x≈1365-1395 sur la capture | **vu sur capture seulement**, aucun élément DOM nommé « table des matières » retrouvé : à relever |
 | Titre de la page (h1) | Saisie du titre | L'adresse de la page change : le titre devient un segment du chemin | `…/p/babilosapiens/Titre-de-la-page-4319fa09…` (avant : sans titre) |
+
+## Règle de position des boutons « + » et poignée (vérifiée sur 4 blocs)
+
+x fixes quel que soit le bloc : « + » x=44, poignée x=68 (bloc à x=96). Verticalement, les
+boutons de 24px sont **centrés sur la première ligne de texte** : y = haut du bloc + haut de
+l'élément de texte dans le bloc + 2px (padding du texte) + (interligne − 24px) / 2.
+
+| Bloc | Interligne | Haut du texte dans le bloc | Calcul | y mesuré (relatif) |
+|---|---|---|---|---|
+| Texte | 24px | 6 | 6 + 2 + 0 | +8 |
+| Titre 1 | 39px | 30 | 30 + 2 + 7,5 = 39,5 | +40 |
+| Titre 2 | 31,2px | 26 | 26 + 2 + 3,6 = 31,6 | +32 |
+| Titre 3 | 26px | 22 | 22 + 2 + 1 = 25 | +25 |
+
+Les quatre valeurs calculées retombent sur les mesures (à l'arrondi près). Les marges propres
+du bloc et de l'élément de titre sont nulles (0px) : le décalage vient de la structure
+interne du bloc (haut du texte à 22-30px), pas d'une marge.
 
 ## Mesures de mise en forme associées (même page, thème clair)
 
