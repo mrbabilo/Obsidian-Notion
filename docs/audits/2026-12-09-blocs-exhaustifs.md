@@ -157,6 +157,87 @@ ou v3** : intégrations tierces (`abstract`, `asanaImport`, autres services), IA
 compte. Ces types non-API n'arrivent pas par l'API d'import : ils ne concernent que
 l'édition (v1.x/v3) ou le signalement de contenu non importé.
 
+## Options et réglages : la copy officielle du menu de bloc (519 clés)
+
+La famille `action.*` du localisation FR (`checks/notion-web-app/actions-menu-fr.json`,
+519 clés, brute et triée) porte **tout le menu contextuel « ⋮⋮ » et ses sous-menus** :
+
+- **Actions communes** : Commenter · Copier le lien du bloc (et « Copier les liens vers
+  tous les blocs » en multi-sélection) · Dupliquer · Transformer en · Couleur (texte +
+  fond) · Renommer · Verrouiller la page · Insérer en dessous · Remonter / Descendre ·
+  Déplacer dans la corbeille (snackbar « Déplacée dans la corbeille » + bouton
+  **Restaurer**) · Effacer les contenus · Coller.
+- **Réglages Code** : ~**80 langages** (`action.languageMode.*`, de ABAP à YAML, dont
+  Mermaid, Formule Notion, Art ASCII), « Renvoyer le code à la ligne », et **trois
+  formats d'affichage** : Aperçu / Code / Scinder.
+- **Réglages Listes** : format au choix — Disque · Cercle · Carré · Lettres · Nombres ·
+  Chiffres romains.
+- **Réglages Citation** : Taille de la citation — Normale / Grande.
+- **Réglages Tableau** : en-tête de colonne et de ligne, fusionner/annuler la fusion
+  des cellules, insérer ligne/colonne au-dessus/en dessous/à gauche/à droite,
+  « Transformer en base de données » (avec garde : suggestions non résolues).
+- **Réglages Médias** : texte de remplacement (alt), légende, lien de l'image,
+  remplacer, télécharger, recadrer, copier l'image ; **attachment turnInto** :
+  Image / PDF / Vidéo / Fichier / Intégration.
+- **Réglages Base de données** : verrouiller base et vues, dupliquer « sans les
+  données » / « avec les données », table ↔ base de données (garde d'accès complet),
+  propriétés, visibilité.
+- **Sections officielles du slash** (au-delà des 4 rendues chez nous) : Actions,
+  Blocs de base, Blocs avancés, Média, Intégrations, Base de données, Importation,
+  Création d'image, Blocs personnalisés, À l'intérieur d'un bloc, Bases de données
+  synchronisées, Transformer en, Couleur du texte / d'arrière-plan, Taille de la
+  citation.
+- **Insight UX transplantable** : les `fuzzySearchKeywords` des couleurs indexent des
+  **fautes de frappe volontaires** (« Fondmarron maron », « Fondviolet Fondmauve »,
+  « Gris gri ») — notre filtre sans accents ni casse pourrait adopter les mêmes
+  alias officiels pour la recherche du menu slash.
+- **Inconnue** : la composition exacte du menu par type (quelles actions sur quel
+  bloc) est codée hors localisation — la copy dit *ce qui existe*, pas l'arbre par
+  type ; à observer à l'écran (menu ouvert à la main) pour l'ordre exact.
+
+## Gestes utilisateur : survols, touches, glissements (copy officielle FR)
+
+La localisation FR libelle **chaque geste** de l'éditeur — survols (tooltips), labels
+ARIA, prompts clavier et glissements. Corpus complet :
+`checks/notion-web-app/gestes-utilisateur-fr-2026-12-09.txt` (2442 lignes extraites).
+Ce que l'éditeur dit à l'utilisateur, par famille :
+
+- **Poignée de bloc, trois états d'annonce** : « Cliquez pour ouvrir le menu »
+  (pointeur précis), « Faites glisser pour déplacer, cliquez pour ouvrir le menu »
+  (souris), « Faites glisser pour déplacer » (tactile) ; prompt « Cliquez sur
+  <kbd>⌘/</kbd> pour ouvrir le menu » — le menu de bloc a un raccourci clavier
+  officiel affiché au survol.
+- **Barres d'action par type de bloc** (au survol du bloc, tooltips + ARIA) :
+  - *Code* : « Barre d'action du bloc de code » — copier, langue (« Ouvrir la liste
+    déroulante des langues »), renvoyer/arrêter le retour à la ligne, trois formats
+    d'affichage (code / aperçu / scinder), télécharger le diagramme en JPEG, agrandir.
+  - *Médias et intégrations* : « Actions pour les blocs » — alignement
+    gauche/centre/droite, légende, rogner, modifier, télécharger, agrandir / ouvrir en
+    plein écran, voir la source d'origine, demander à l'IA, texte alternatif
+    (« Cliquez pour afficher et modifier le texte alternatif »).
+  - *Table simple* : « Barre d'action de la table » ; glissements dédiés : « Faites
+    glisser verticalement pour remplir la valeur » (drag-and-fill), « Faire glisser
+    horizontalement pour figer les colonnes ».
+  - *Bloc synchronisé* : « Actions de bloc synchronisé » — copier le bloc
+    synchronisé, ouvrir les liens entrants.
+- **Descriptions de rôle ARIA par bloc** : `todoBlock.ariaRoledescription` = « à
+  faire », `toggleBlock.ariaRoledescription` = « menu dépliant » — chaque type annonce
+  sa nature aux lecteurs d'écran.
+- **Tooltips d'état des actions** : « Indisponible hors connexion », « Cette action
+  nécessite que tous les éléments sélectionnés soient visibles. », « Retirer le modèle
+  de la Marketplace pour le supprimer » — les actions indisponibles **expliquent
+  pourquoi**.
+- **Présence et partage** : huit tooltips de présence (« Actuellement sur cette page »,
+  « Dernière visite {time} », transcription en cours…), partage (« Toute personne
+  disposant du lien… », « Publiée sur le Web », « Partagée avec des personnes
+  spécifiques »).
+- **Raccourcis affichés** : ⌘K (recherche), ⌘/ (menu de bloc), ⌘⇧H (fond jaune), esc
+  (fermer le menu) — les touches sont affichées dans les menus et prompts.
+
+Ce que cela donne au plugin : chaque geste de Notion a une annonce FR officielle
+(tooltip + ARIA nommé) — notre menu de page, toolbar et poignées devront porter les
+mêmes équivalents FR (l'accessibilité v1 est déjà dans cette voie).
+
 ## Limites
 
 - Lecture de chaînes seule : les comportements (menus contextuels, options
