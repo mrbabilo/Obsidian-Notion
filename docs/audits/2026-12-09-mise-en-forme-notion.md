@@ -71,6 +71,29 @@ Deux découvertes :
   rgb(33,27,23) 5%, transparent)`-style — le fond = la couleur de texte à ~5 % sur
   blanc. Notion ne maintient qu'une valeur par couleur et dérive le fond.
 
+## Types exotiques mesurés (pose à la main par l'auteur, même jour)
+
+Blocs posés à la main dans la page de test et mesurés en computed style (80 blocs,
+`tous-blocs-mesures-2026-12-09.json`, capture `page-complete-2026-12-09.png`) :
+
+- **Titres 1→4 imbriqués** : chaque titre enfant est indenté d'un cran d'imbrication
+  (8px), l'échelle 40/30/24/20px se maintient à chaque profondeur.
+- **Bloc Onglets (Tab)** : conteneur `width: 100%; max-width: 723px; padding-top/bottom
+  8px; padding-inline 8px`, bordure visible (frame) ; chaque onglet est un enfant de
+  profondeur 1 ; corps par défaut : « Onglet vide. Cliquez ou déposez des blocs à
+  l'intérieur. » — le candidat callout `[!onglets]` de l'inventaire v2 est confirmé
+  comme porteur possible (structure conteneur + enfants).
+- **Équation (bloc entier)** : bloc `width: 100%; max-width: 723px`, rendu KaTeX
+  (`𝑥²`) ; l'équation vide affiche l'appel « Ajouter une équation TeX ».
+- **Citation** : `padding: 8px` (top/bottom + inline), `max-width: 723px`, texte 16/24.
+- **Bouton** : rendu « Nouveau bouton » avec badge d'avertissement (⚠️) — non
+  importable (API dépréciée), documenté visuellement.
+
+La règle transversale qui sort de ces mesures : **`max-width: 723px`** borne le
+contenu de tous les blocs riches (cite, équation, onglets, table) — c'est la gouttière
+de lecture de Notion ; et les paddings de bloc sont systématiquement 8px (top/bottom +
+inline pour les blocs « cadres »).
+
 ## Limites
 
 - La correspondance type↔mesure reste approximative sur les blocs englobants
