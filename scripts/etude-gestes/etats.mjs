@@ -2,6 +2,8 @@
 // change, fait une capture, puis remet la page en état.
 //
 //   node etats.mjs <dossier-neuf> [max=8] [portée=.notion-frame]
+//   node etats.mjs <dossier-neuf> --par-bloc        -> survole chaque bloc, puis ouvre les contrôles de SA rangée
+//                                                     (les poignées n'existent qu'au survol)
 //
 // Portage en JavaScript de l'outil `web_page_states_capture` de Craft Anything
 // (crates/engine/src/tools/website_tools.rs, commit 490f4d33eaf6, https://github.com/storytold/craft-anything).
@@ -15,7 +17,8 @@
 import fs from 'node:fs';
 
 const [, , dossier, maxArg, porteeArg] = process.argv;
-const MAX = Math.min(8, Math.max(1, Number(maxArg || 8)));
+const PAR_BLOC = maxArg === '--par-bloc';
+const MAX = PAR_BLOC ? 8 : Math.min(8, Math.max(1, Number(maxArg || 8)));
 const PORTEE = porteeArg || '.notion-frame';
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -86,7 +89,7 @@ try {
   const etatsInitiaux = [];
   for (const c of trouves) etatsInitiaux.push(await evalue(ETAT(c.index)));
   const lignes = [];
-  for (const c of trouves) {
+  const traite = async (c, bloc) => {
     const av = await evalue(ETAT(c.index));
     await clic(c.centre); await pause(700);
     const ap = await evalue(ETAT(c.index));
@@ -94,7 +97,7 @@ try {
     const ligne = { index: c.index, type: c.kind, libelle: c.label, centre: c.centre, changements: chg, menus: ap.menus };
     if (!chg.includes('adresse changée')) {
       const shot = await cdp('Page.captureScreenshot', { format: 'png' });
-      if (shot.result?.data) { const nom = `etat-${c.index + 1}.png`; fs.writeFileSync(`${dossier}/${nom}`, Buffer.from(shot.result.data, 'base64')); ligne.capture = nom; }
+      if (shot.result?.data) { const nom = `etat-${lignes.length + 1}.png`; fs.writeFileSync(`${dossier}/${nom}`, Buffer.from(shot.result.data, 'base64')); ligne.capture = nom; }
     }
     // Remise en état (logique de Craft Anything) : Échap ; adresse changée → retour ; déplié → second clic.
     await echap(); await pause(300);
@@ -102,13 +105,29 @@ try {
     if (apresEchap.url !== depart) { await cdp('Page.navigate', { url: depart }); await pause(2500); await evalue(TROUVE); ligne.remise = 'retour à l\'adresse de départ'; }
     else if (apresEchap.expanded === 'true' || apresEchap.open === true) { await clic(c.centre); await pause(500); ligne.remise = 'second clic'; }
     else ligne.remise = 'Échap';
-    await repos();
+    if (bloc) ligne.bloc = bloc.texte;
+    if (!bloc) await repos();   // en mode par bloc, la souris reste sur la rangée (sinon la poignée marquée est démontée)
     lignes.push(ligne);
-    console.log(JSON.stringify({ ...ligne, menus: ligne.menus.map(m => `${m.role} ${m.rect.join('×')} : ${m.lignes.slice(0, 12).join(' | ')}`) }));
+    console.log(JSON.stringify({ ...ligne, menus: ligne.menus.map(m => `${m.role} ${m.rect.join('×')} : ${m.lignes.slice(0, 14).join(' | ')}`) }));
+  };
+  if (!PAR_BLOC) { for (const c of trouves) await traite(c, null); }
+  else {
+    // Survol de chaque bloc de premier niveau, puis contrôles dont le centre est dans la hauteur de SA rangée.
+    const blocs = await evalue(`[...document.querySelectorAll('.notion-frame [data-block-id]')].filter(e => { const q = e.getBoundingClientRect(); return q.width >= 540 && q.x >= 90 && q.x <= 100 && q.height > 0; }).map(e => { const q = e.getBoundingClientRect(); return { texte: (e.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 20), haut: Math.round(q.y), bas: Math.round(q.y + q.height), centre: [Math.round(q.x + q.width / 2), Math.round(q.y + q.height / 2)] }; })`);
+    for (const b of blocs) {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b.centre[0], y: b.centre[1], button: 'none', buttons: 0 }); await pause(250);
+      const tous = await evalue(TROUVE);
+      const rangee = tous.filter(c => c.centre[1] >= b.haut && c.centre[1] <= b.bas);
+      if (!rangee.length) { lignes.push({ bloc: b.texte, changements: [], note: 'aucun contrôle à ouvrir dans la rangée' }); console.log(JSON.stringify({ bloc: b.texte, note: 'aucun contrôle' })); }
+      for (const c of rangee) { await traite(c, b); }
+      await repos();
+      for (const c of rangee) trouves.push(c);
+    }
   }
   // Vérification finale : chaque contrôle est revenu à son état initial.
   const ecarts = [];
-  for (let k = 0; k < trouves.length; k++) {
+  if (PAR_BLOC) { const r = await evalue(`[...document.querySelectorAll('[role="menu"],[role="listbox"],[role="dialog"],.notion-frame [aria-expanded="true"]')].filter(e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }).length`); if (r) ecarts.push(`${r} menu(s)/contrôle(s) encore ouvert(s)`); }
+  else for (let k = 0; k < trouves.length; k++) {
     const e = await evalue(ETAT(trouves[k].index));
     // Un contrôle qui n'existe qu'au survol (poignée) disparaît du DOM quand la souris part : ce n'est pas un écart.
     if (!e.present) { if (e.menus.length || e.dialogs > etatsInitiaux[k].dialogs) ecarts.push(trouves[k].label + ' (menu resté ouvert)'); continue; }

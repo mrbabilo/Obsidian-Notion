@@ -156,6 +156,33 @@ citation, plus bas dans la fenêtre, voit son menu remonté).
   caret, menu), pas une preuve que rien ne s'est passé ailleurs.
 - **⌘⇧↓ sur Titre 2** : résultat non expliqué (aucun effet alors que ⌘⇧↑ marche) ; à refaire à la main.
 
+## Menu de la poignée, par type de bloc (`etats.mjs --par-bloc`, portage de Craft Anything)
+
+Le script survole chaque bloc, puis clique sur les contrôles de **sa** rangée (poignée, flèche),
+relève le menu, le referme (Échap ou second clic). 12 contrôles ouverts sur 10 blocs. Après la
+remise en état, aucun menu ni contrôle de la page ne restait ouvert (les 8 `aria-expanded="true"`
+signalés étaient des boutons de la barre latérale, hors page : la vérification est désormais
+limitée à la page). Le menu de la poignée est une `listbox` de **265px de large**, ouverte
+**sous la poignée** (x=91).
+
+| Bloc | Hauteur | Entrées, dans l'ordre (raccourci affiché) |
+|---|---|---|
+| Texte (« Bloc test ») | 351 | Texte · Transformer en · Couleur · Copier le lien du bloc `⌘⌃L` · Dupliquer `⌘D` · Déplacer `⌘⇧P` · Supprimer `Del` · Commenter `⌘⇧M` · Suggérer des modifications `⌘⇧⌥X` · Demander à l'IA `⌘J` · Skills |
+| Titre 1, 2, 3, 4, Titre 1 dépliant | 351 | **identique au texte**, le type affiché en tête (« Titre 1 »…) |
+| Citation | 380 | identique + **Taille de la citation** (après Couleur) |
+| Encadré | 380 | identique + **Modifier l'icône** (après Couleur) |
+| Séparateur | 190 | Séparateur · Copier le lien du bloc · Dupliquer · Déplacer · Supprimer · Demander à l'IA — **ni Transformer en, ni Couleur, ni Commenter, ni Suggérer, ni Skills** |
+| Texte **vide** | 293 | comme le texte, **sans Commenter ni Skills** |
+
+- **Règle** : un tronc commun (Copier le lien, Dupliquer, Déplacer, Supprimer, Demander à l'IA),
+  plus Transformer en et Couleur pour les blocs de texte, plus une entrée propre au type
+  (taille de citation, icône d'encadré) insérée **juste après Couleur**. Commenter et Suggérer
+  disparaissent quand il n'y a pas de texte (bloc vide, séparateur).
+- Le menu ouvert par ⌘/ (mesuré plus haut, 478px) ajoute un **pied** (date de modification,
+  auteur) que la `listbox` de la poignée ne contient pas : soit le pied est hors de la liste,
+  soit il n'est pas affiché à la poignée — **non tranché**.
+- La flèche du titre dépliant : « Ouvrir » → « Fermer », sans menu (refermée par second clic).
+
 ## Comment les boutons sont montés (structure DOM relevée, fenêtre de 757 px de large)
 
 La poignée n'est **pas dans l'arbre du bloc** : c'est un calque `position: absolute` (zéro
