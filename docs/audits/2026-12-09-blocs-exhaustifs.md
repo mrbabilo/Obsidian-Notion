@@ -197,6 +197,15 @@ La famille `action.*` du localisation FR (`checks/notion-web-app/actions-menu-fr
 
 ## Gestes utilisateur : survols, touches, glissements (copy officielle FR)
 
+> **Périmètre : libellés seulement.** Cette section relève ce que l'éditeur *dit* (tooltips,
+> ARIA, prompts) d'après la localisation. **Aucun geste n'a été mesuré** : ni délai de survol,
+> ni effet des touches, ni glissement. La mesure est planifiée dans
+> `docs/superpowers/plans/2026-12-09-protocole-gestes-blocs.md`.
+> Constat Craft (`web_listeners_list`, 2026-12-09) : les gestes sont délégués à la racine
+> `#notion-app` (130 écouteurs, 80 types d'événements, 3 gestionnaires dans le chunk
+> `76886-…js`) ; aucun écouteur de survol ou de glissement n'est posé sur les blocs. La carte
+> « geste × bloc » ne se lit donc pas dans les écouteurs.
+
 La localisation FR libelle **chaque geste** de l'éditeur — survols (tooltips), labels
 ARIA, prompts clavier et glissements. Corpus complet :
 `checks/notion-web-app/gestes-utilisateur-fr-2026-12-09.txt` (2442 lignes extraites).
