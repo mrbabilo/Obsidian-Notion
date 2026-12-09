@@ -65,9 +65,14 @@ méthode automatique est donc fiable pour le survol.
 | **Séparateur** | 96, 745, 550×13 | 740 | **−5** (boutons centrés sur le séparateur de 13px) | ≤ 34 ms |
 | Bloc vide | 96, 758, 550×40 | 766 | +8 | ≤ 40 ms |
 
-- **Délai d'apparition** : le relevé a un pas de 30 ms ; les boutons sont présents dès la
-  première lecture après le déplacement (≤ ~40 ms, donc **sans délai perceptible**, aucun
-  fondu : montés d'un coup). Le délai exact est inférieur au pas de mesure.
+- **Délai d'apparition** : montés d'un coup, sans fondu, **sans délai perceptible**. Premier
+  passage : ≈ 31-40 ms. **Correction (second passage, 2e relevé complet)** : 2 à 4 ms, les
+  boutons sont présents dès la première lecture suivant le déplacement. Le premier passage
+  était **perturbé par mon point de repos (5, 5)** : le coin haut-gauche ouvrait la barre
+  latérale de Notion (le pointeur au bord gauche la fait apparaître). Le point de repos est
+  maintenant au centre de la page, sous le dernier bloc ; la barre n'est plus ouverte (0
+  fois sur 11 vérifications) et les positions mesurées sont **identiques** aux deux passages.
+  Écarter les ≈ 33 ms ; retenir « quelques ms ».
 - **Règle de position confirmée sur 3 nouveaux blocs** : la citation (+8) suit le texte ;
   le séparateur (13px) montre que les boutons de 24px sont **centrés sur la ligne du bloc**
   même quand celui-ci est plus petit qu'eux (13 − 24)/2 = −5,5 → −5 ✓.

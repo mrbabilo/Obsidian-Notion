@@ -1,6 +1,7 @@
 // Relevés automatisés d'une page Notion (CDP, port 9222) — page jetable de l'auteur uniquement.
 //   node auto.mjs watch <etiquette> <dossier> <secondes>   -> relève en continu (LECTURE SEULE), journal des changements horodatés
 //   node auto.mjs survol <etiquette> <dossier>             -> déplace la souris sur chaque bloc visible, mesure boutons et délai d'apparition
+// ATTENTION : ne jamais poser la souris sur un bord (le bord gauche ouvre la barre latérale de Notion) ; le point de repos est au centre.
 // `watch` n'envoie aucun événement. `survol` envoie UNIQUEMENT des déplacements de souris (Input.dispatchMouseEvent mouseMoved),
 // jamais de clic ni de frappe. Arrêt : Ctrl+C.
 import fs from 'node:fs';
@@ -63,10 +64,15 @@ try {
     const bouge = (x, y) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 });
     const attendBoutons = async (max) => { const t0 = Date.now(); for (;;) { const e = await evalue(ETAT); if (e.poignees.length >= 2) return { e, delai: Date.now() - t0 }; if (Date.now() - t0 > max) return { e, delai: null }; await pause(30); } };
     const initial = await evalue(ETAT);
+    const fenetre = await evalue('({ w: innerWidth, h: innerHeight })');
+    const dernier = initial.blocs.reduce((m, b) => Math.max(m, b[1][1] + b[1][3]), 0);
+    const pointRepos = { x: Math.round(fenetre.w / 2), y: Math.min(fenetre.h - 30, dernier + 40) };   // centre horizontal, sous le dernier bloc : ni bord, ni rangée de bloc
+    const barreOuverte = () => evalue(`[...document.querySelectorAll('div')].some(d => (d.innerText || '').startsWith('Pages privées') && d.getBoundingClientRect().width > 0 && d.getBoundingClientRect().x > -5)`);
+    let barreOuverteVue = 0;
     const cibles = initial.blocs.filter(b => b[1][0] >= 90 && b[1][0] <= 100 && b[1][2] >= 540);
     const resultats = [];
     for (const [texte, [x, y, w, h]] of cibles) {
-      await bouge(5, 5); await pause(700);                       // retour au repos
+      await bouge(pointRepos.x, pointRepos.y); await pause(700);           // retour au repos (centre, jamais un bord)
       const repos = await evalue(ETAT);
       await bouge(Math.round(x + w / 2), Math.round(y + h / 2)); // survol au centre du bloc
       const { e, delai } = await attendBoutons(2000);
@@ -74,10 +80,12 @@ try {
       const fin = await evalue(ETAT);
       const plus = fin.poignees.find(p => /ajouter/i.test(p[0])), pog = fin.poignees.find(p => /glisser/i.test(p[0]));
       resultats.push({ texte, bloc: [x, y, w, h], reposBoutons: repos.poignees.length, delaiApparitionMs: delai, plus: plus && plus[1], poignee: pog && pog[1], decalageY: plus ? plus[1][1] - y : null, survol: fin.survol });
+      if (await barreOuverte()) barreOuverteVue++;
       console.log(JSON.stringify(resultats[resultats.length - 1]));
     }
-    await bouge(5, 5);
+    await bouge(pointRepos.x, pointRepos.y);
     fs.writeFileSync(`${dossier}/${etiquette}.json`, JSON.stringify(resultats, null, 1));
+    console.log(`point de repos : (${pointRepos.x}, ${pointRepos.y}) ; barre latérale vue ouverte ${barreOuverteVue} fois sur ${resultats.length}`);
     console.log(`fini : ${resultats.length} bloc(s) → ${dossier}/${etiquette}.json`);
   } else {
     console.log('usage : watch <etiquette> <dossier> <secondes> | survol <etiquette> <dossier>');
