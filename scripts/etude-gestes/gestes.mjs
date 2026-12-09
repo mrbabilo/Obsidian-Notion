@@ -2,6 +2,7 @@
 // Usage :
 //   node gestes.mjs snap <etiquette> <dossierSortie>   -> écrit <dossier>/<etiquette>.json
 //   node gestes.mjs diff <a.json> <b.json>             -> affiche les différences
+//   node gestes.mjs survol <etiquette> <dossier>       -> relevé de survol en une ligne
 // Aucun événement d'entrée n'est envoyé : uniquement Runtime.evaluate de lecture.
 import fs from 'node:fs';
 
@@ -102,6 +103,26 @@ try {
     fs.mkdirSync(a2, { recursive: true });
     fs.writeFileSync(`${a2}/${a1}.json`, JSON.stringify(etat, null, 1));
     console.log(`ok ${a2}/${a1}.json — ${etat.nbBlocs} blocs, ${etat.poignees.length} poignée(s), ${etat.flottants.length} flottant(s), actif: ${etat.actif && etat.actif.tag}`);
+  } else if (commande === 'survol') {
+    // Relevé de survol en une ligne : bloc survolé + poignées + décalage vertical.
+    const id = await cible();
+    const e1 = await evalCdp(id);
+    await new Promise(r => setTimeout(r, 400));
+    const e2 = await evalCdp(id);
+    const stable = JSON.stringify(e1.poignees) === JSON.stringify(e2.poignees) && JSON.stringify(e1.survol) === JSON.stringify(e2.survol);
+    fs.mkdirSync(a2 || '.', { recursive: true });
+    fs.writeFileSync(`${a2 || '.'}/${a1}.json`, JSON.stringify(e2, null, 1));
+    const b = e2.blocs.find(x => x.survole);
+    const plus = e2.poignees.find(x => /ajouter un bloc/i.test(x.aria)), pog = e2.poignees.find(x => /glisser/i.test(x.aria));
+    const haut = e2.boutons.filter(x => x.rect.x > 440 && x.rect.y < 200 && /Ajouter/.test(x.texte));
+    console.log(JSON.stringify({
+      etiquette: a1, stable, bloc: b ? { type: b.type, texte: b.texte, rect: b.rect } : null,
+      plus: plus ? { rect: plus.rect, opacite: plus.opacite } : null,
+      poignee: pog ? { rect: pog.rect, opacite: pog.opacite } : null,
+      decalageY: b && plus ? plus.rect.y - b.rect.y : null,
+      boutonsHaut: haut.map(x => ({ t: x.texte, o: x.opacite })),
+      flottants: e2.flottants.map(f => f.role + ':' + f.texte.slice(0, 30)),
+    }));
   } else if (commande === 'diff') {
     const av = JSON.parse(fs.readFileSync(a1, 'utf8')), ap = JSON.parse(fs.readFileSync(a2, 'utf8'));
     const d = diff(av, ap);
